@@ -1,19 +1,26 @@
-import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Package, 
-  PlusCircle, 
-  ExternalLink, 
-  Menu, 
-  X, 
-  ShieldCheck, 
+import React, { useState } from "react";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import {
+  LayoutDashboard,
+  Package,
+  PlusCircle,
+  ExternalLink,
+  Menu,
+  X,
+  ShieldCheck,
   LogOut,
   Database,
-  UserCheck
-} from 'lucide-react';
-import ScrollToTop from '../components/common/ScrollToTop';
-import { useAuth } from '../context/AuthContext';
+  UserCheck,
+  Tags,
+} from "lucide-react";
+import ScrollToTop from "../components/common/ScrollToTop";
+import { useAuth } from "../context/AuthContext";
 
 export default function AdminLayout() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -22,17 +29,38 @@ export default function AdminLayout() {
   const { user, logout, isConfigured } = useAuth();
 
   const navItems = [
-    { name: 'Dashboard', to: '/admin', icon: LayoutDashboard, end: true },
-    { name: 'Products Portfolio', to: '/admin/products', icon: Package, end: false },
-    { name: 'Add Product', to: '/admin/products/new', icon: PlusCircle, end: true },
+    {
+      name: "Dashboard",
+      to: "/admin",
+      icon: LayoutDashboard,
+      end: true,
+    },
+    {
+      name: "Products Portfolio",
+      to: "/admin/products",
+      icon: Package,
+      end: true,
+    },
+    {
+      name: "Add Product",
+      to: "/admin/products/new",
+      icon: PlusCircle,
+      end: true,
+    },
+    {
+      name: "Categories",
+      to: "/admin/categories",
+      icon: Tags,
+      end: true,
+    },
   ];
 
   const handleLogout = async () => {
     try {
       await logout();
-      navigate('/admin/login');
+      navigate("/admin/login");
     } catch (err) {
-      console.error('Logout error:', err);
+      console.error("Logout error:", err);
     }
   };
 
@@ -49,11 +77,18 @@ export default function AdminLayout() {
             className="p-1.5 -ml-1 text-[#E8E3D9] hover:text-white"
             aria-label="Toggle admin sidebar"
           >
-            {isMobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {isMobileOpen ? (
+              <X className="w-5 h-5" />
+            ) : (
+              <Menu className="w-5 h-5" />
+            )}
           </button>
           <span className="font-serif text-lg tracking-tight font-semibold text-white">
-            Buddha<span className="text-[#B69A63] italic font-normal">Home</span>
-            <span className="ml-1.5 text-[10px] font-sans uppercase tracking-widest text-[#B69A63] bg-[#76501F]/40 px-1.5 py-0.5 rounded-xs">Admin</span>
+            Buddha
+            <span className="text-[#B69A63] italic font-normal">Home</span>
+            <span className="ml-1.5 text-[10px] font-sans uppercase tracking-widest text-[#B69A63] bg-[#76501F]/40 px-1.5 py-0.5 rounded-xs">
+              Admin
+            </span>
           </span>
         </div>
 
@@ -70,7 +105,7 @@ export default function AdminLayout() {
       {/* Sidebar (Desktop + Mobile Slide-over) */}
       <aside
         className={`fixed md:sticky top-0 h-screen z-50 md:z-30 w-64 bg-[#281A10] text-[#E8E3D9] flex flex-col border-r border-[#3B281B] transition-transform duration-200 ease-in-out ${
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+          isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
         {/* Brand Area */}
@@ -78,7 +113,8 @@ export default function AdminLayout() {
           <div>
             <Link to="/admin" className="block">
               <span className="font-serif text-2xl tracking-tight font-semibold text-white">
-                Buddha<span className="text-[#B69A63] italic font-normal">Home</span>
+                Buddha
+                <span className="text-[#B69A63] italic font-normal">Home</span>
               </span>
             </Link>
             <span className="inline-flex items-center gap-1 mt-1 text-[10px] uppercase tracking-wider text-[#B69A63] font-semibold bg-[#76501F]/30 px-2 py-0.5 rounded-xs">
@@ -114,8 +150,8 @@ export default function AdminLayout() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-[#76501F] text-white shadow-xs font-semibold'
-                      : 'text-[#E8E3D9]/80 hover:bg-[#3B281B] hover:text-white'
+                      ? "bg-[#76501F] text-white shadow-xs font-semibold"
+                      : "text-[#E8E3D9]/80 hover:bg-[#3B281B] hover:text-white"
                   }`
                 }
               >
@@ -137,7 +173,9 @@ export default function AdminLayout() {
                 <ExternalLink className="w-4 h-4 text-[#B69A63]" />
                 <span>View Public Store</span>
               </span>
-              <span className="text-xs text-[#B69A63] opacity-0 group-hover:opacity-100 transition-opacity">↗</span>
+              <span className="text-xs text-[#B69A63] opacity-0 group-hover:opacity-100 transition-opacity">
+                ↗
+              </span>
             </Link>
           </div>
         </nav>
@@ -146,14 +184,14 @@ export default function AdminLayout() {
         <div className="p-4 border-t border-[#3B281B] bg-[#21150C]/80 text-xs text-[#E8E3D9]/80 space-y-2.5">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-[#76501F]/40 border border-[#76501F] flex items-center justify-center text-[#B69A63] shrink-0 font-bold text-xs">
-              {user?.email ? user.email.charAt(0).toUpperCase() : 'A'}
+              {user?.email ? user.email.charAt(0).toUpperCase() : "A"}
             </div>
             <div className="truncate flex-1">
               <span className="block font-medium text-white truncate text-[11px]">
-                {user?.email || 'Administrator'}
+                {user?.email || "Administrator"}
               </span>
               <span className="text-[10px] text-[#B69A63] block">
-                {isConfigured ? 'Supabase Auth' : 'Demo Mode'}
+                {isConfigured ? "Supabase Auth" : "Demo Mode"}
               </span>
             </div>
           </div>
@@ -186,7 +224,8 @@ export default function AdminLayout() {
             <span>BuddhaHome Admin</span>
             <span>/</span>
             <span className="text-[#281A10] font-semibold capitalize">
-              {location.pathname.replace('/admin', '').replace('/', '') || 'Dashboard'}
+              {location.pathname.replace("/admin", "").replace("/", "") ||
+                "Dashboard"}
             </span>
           </div>
 

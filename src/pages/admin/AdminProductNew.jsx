@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   Upload,
@@ -8,11 +8,11 @@ import {
   TreePine,
   Loader2,
   ImagePlus,
-} from 'lucide-react';
+} from "lucide-react";
 
-import { useProducts } from '../../context/ProductContext';
-import { uploadProductImage } from '../../services/productService';
-import Button from '../../components/ui/Button';
+import { useProducts } from "../../context/ProductContext";
+import { uploadProductImage } from "../../services/productService";
+import Button from "../../components/ui/Button";
 
 // Convert product name into URL-friendly slug
 const slugify = (text) => {
@@ -20,28 +20,23 @@ const slugify = (text) => {
     .toString()
     .toLowerCase()
     .trim()
-    .replace(/\s+/g, '-')
-    .replace(/[^\w\-]+/g, '')
-    .replace(/\-\-+/g, '-');
+    .replace(/\s+/g, "-")
+    .replace(/[^\w\-]+/g, "")
+    .replace(/\-\-+/g, "-");
 };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-const VALID_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/avif',
-];
+const VALID_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 export default function AdminProductNew() {
   const { categories, addProduct, products } = useProducts();
 
   const [formData, setFormData] = useState({
-    name: '',
-    slug: '',
-    categorySlug: '',
-    description: '',
+    name: "",
+    slug: "",
+    categorySlug: "",
+    description: "",
     featured: false,
     isNewArrival: true,
     available: true,
@@ -51,7 +46,7 @@ export default function AdminProductNew() {
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
-  const [generalError, setGeneralError] = useState('');
+  const [generalError, setGeneralError] = useState("");
 
   const imageUrlsRef = useRef(new Set());
 
@@ -61,7 +56,7 @@ export default function AdminProductNew() {
 
     setFormData((prev) => {
       const categoryExists = categories.some(
-        (category) => category.slug === prev.categorySlug
+        (category) => category.slug === prev.categorySlug,
       );
 
       if (categoryExists) return prev;
@@ -111,22 +106,20 @@ export default function AdminProductNew() {
 
     if (!files.length) return;
 
-    setGeneralError('');
+    setGeneralError("");
 
     const validFiles = [];
 
     for (const file of files) {
       if (!VALID_TYPES.includes(file.type)) {
         setGeneralError(
-          `${file.name}: Please select JPEG, PNG, WebP or AVIF images.`
+          `${file.name}: Please select JPEG, PNG, WebP or AVIF images.`,
         );
         continue;
       }
 
       if (file.size > MAX_FILE_SIZE) {
-        setGeneralError(
-          `${file.name}: Image must be smaller than 5 MB.`
-        );
+        setGeneralError(`${file.name}: Image must be smaller than 5 MB.`);
         continue;
       }
 
@@ -149,7 +142,7 @@ export default function AdminProductNew() {
     }
 
     // Allow selecting the same image again
-    e.target.value = '';
+    e.target.value = "";
   };
 
   // Remove a selected image
@@ -171,24 +164,23 @@ export default function AdminProductNew() {
     const errs = {};
 
     if (!formData.name.trim()) {
-      errs.name = 'Product name is required';
+      errs.name = "Product name is required";
     }
 
     if (!formData.slug.trim()) {
-      errs.slug = 'Slug is required';
+      errs.slug = "Slug is required";
     }
 
     if (!formData.categorySlug) {
-      errs.category = 'Please select a category';
+      errs.category = "Please select a category";
     }
 
     if (!formData.description.trim()) {
-      errs.description = 'Description is required';
+      errs.description = "Description is required";
     }
 
     const duplicate = products.some(
-      (product) =>
-        product.slug?.toLowerCase() === formData.slug.toLowerCase()
+      (product) => product.slug?.toLowerCase() === formData.slug.toLowerCase(),
     );
 
     if (duplicate) {
@@ -204,7 +196,7 @@ export default function AdminProductNew() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setGeneralError('');
+    setGeneralError("");
 
     if (!validate()) return;
 
@@ -213,21 +205,21 @@ export default function AdminProductNew() {
 
       // Upload all selected images to Supabase Storage
       let imageUrls = [
-        '/images/buddhahome/walnut-scalloped-serving-collection.png',
+        "/images/buddhahome/walnut-scalloped-serving-collection.png",
       ];
 
       if (selectedImages.length > 0) {
         imageUrls = await Promise.all(
-          selectedImages.map(({ file }) => uploadProductImage(file))
+          selectedImages.map(({ file }) => uploadProductImage(file)),
         );
       }
 
       const matchedCategory = categories.find(
-        (category) => category.slug === formData.categorySlug
+        (category) => category.slug === formData.categorySlug,
       );
 
       if (!matchedCategory) {
-        throw new Error('Please select a valid product category.');
+        throw new Error("Please select a valid product category.");
       }
 
       const productPayload = {
@@ -254,10 +246,10 @@ export default function AdminProductNew() {
 
       // Reset form
       setFormData({
-        name: '',
-        slug: '',
-        categorySlug: categories[0]?.slug || '',
-        description: '',
+        name: "",
+        slug: "",
+        categorySlug: categories[0]?.slug || "",
+        description: "",
         featured: false,
         isNewArrival: true,
         available: true,
@@ -266,15 +258,12 @@ export default function AdminProductNew() {
       setSelectedImages([]);
       setIsSlugManuallyEdited(false);
       setErrors({});
-      setGeneralError('');
+      setGeneralError("");
 
-      alert('Product successfully uploaded!');
-
+      alert("Product successfully uploaded!");
     } catch (err) {
-      console.error('Failed to save product:', err);
-      setGeneralError(
-        err.message || 'Failed to save product.'
-      );
+      console.error("Failed to save product:", err);
+      setGeneralError(err.message || "Failed to save product.");
     } finally {
       setSaving(false);
     }
@@ -282,7 +271,6 @@ export default function AdminProductNew() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-
       {/* Header */}
       <div>
         <Link
@@ -317,16 +305,13 @@ export default function AdminProductNew() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-
         {/* Core Details */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
-
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Core Details
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
             {/* Product Name */}
             <div>
               <label
@@ -344,15 +329,13 @@ export default function AdminProductNew() {
                 placeholder="e.g. Scalloped Teak Platter"
                 className={`w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors ${
                   errors.name
-                    ? 'border-rose-500 bg-rose-50/30'
-                    : 'border-[#E8E3D9] focus:border-[#76501F]'
+                    ? "border-rose-500 bg-rose-50/30"
+                    : "border-[#E8E3D9] focus:border-[#76501F]"
                 }`}
               />
 
               {errors.name && (
-                <p className="text-xs text-rose-600 mt-1">
-                  {errors.name}
-                </p>
+                <p className="text-xs text-rose-600 mt-1">{errors.name}</p>
               )}
             </div>
 
@@ -373,18 +356,16 @@ export default function AdminProductNew() {
                 placeholder="e.g. scalloped-teak-platter"
                 className={`w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors ${
                   errors.slug
-                    ? 'border-rose-500 bg-rose-50/30'
-                    : 'border-[#E8E3D9] focus:border-[#76501F]'
+                    ? "border-rose-500 bg-rose-50/30"
+                    : "border-[#E8E3D9] focus:border-[#76501F]"
                 }`}
               />
 
               {errors.slug ? (
-                <p className="text-xs text-rose-600 mt-1">
-                  {errors.slug}
-                </p>
+                <p className="text-xs text-rose-600 mt-1">{errors.slug}</p>
               ) : (
                 <p className="text-[11px] text-[#777166] mt-1">
-                  Public URL: /products/{formData.slug || 'piece-slug'}
+                  Public URL: /products/{formData.slug || "piece-slug"}
                 </p>
               )}
             </div>
@@ -412,17 +393,20 @@ export default function AdminProductNew() {
             >
               <option value="">Select a category</option>
 
-              {categories.map((category) => (
-                <option key={category.id} value={category.slug}>
-                  {category.name}
-                </option>
-              ))}
+              {categories
+                .filter(
+                  (category) =>
+                    category.is_active !== false && category.isActive !== false,
+                )
+                .map((category) => (
+                  <option key={category.id} value={category.slug}>
+                    {category.name}
+                  </option>
+                ))}
             </select>
 
             {errors.category && (
-              <p className="text-xs text-rose-600 mt-1">
-                {errors.category}
-              </p>
+              <p className="text-xs text-rose-600 mt-1">{errors.category}</p>
             )}
           </div>
 
@@ -448,22 +432,19 @@ export default function AdminProductNew() {
               placeholder="Describe the craftsmanship, tactile character, and story of this creation..."
               className={`w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors ${
                 errors.description
-                  ? 'border-rose-500 bg-rose-50/30'
-                  : 'border-[#E8E3D9] focus:border-[#76501F]'
+                  ? "border-rose-500 bg-rose-50/30"
+                  : "border-[#E8E3D9] focus:border-[#76501F]"
               }`}
             />
 
             {errors.description && (
-              <p className="text-xs text-rose-600 mt-1">
-                {errors.description}
-              </p>
+              <p className="text-xs text-rose-600 mt-1">{errors.description}</p>
             )}
           </div>
         </div>
 
         {/* Multiple Product Images */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
-
           <div className="border-b border-[#E8E3D9] pb-3">
             <h2 className="font-serif text-lg text-[#281A10]">
               Product Imagery
@@ -477,7 +458,6 @@ export default function AdminProductNew() {
           {/* Image Previews */}
           {selectedImages.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-
               {selectedImages.map((image, index) => (
                 <div
                   key={image.previewUrl}
@@ -509,7 +489,6 @@ export default function AdminProductNew() {
 
           {/* Upload Input */}
           <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-[#D8CEBB] rounded-xl bg-[#F7F5F0]/60">
-
             <div className="w-12 h-12 rounded-full bg-[#76501F]/10 flex items-center justify-center mb-3">
               <ImagePlus className="w-6 h-6 text-[#76501F]" />
             </div>
@@ -548,13 +527,11 @@ export default function AdminProductNew() {
 
         {/* Visibility & Badges */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-4">
-
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Visibility & Badges
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
               <input
                 type="checkbox"
@@ -623,13 +600,11 @@ export default function AdminProductNew() {
                 </span>
               </div>
             </label>
-
           </div>
         </div>
 
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-3 pt-2">
-
           <Button
             to="/admin/products"
             variant="ghost"
@@ -653,7 +628,6 @@ export default function AdminProductNew() {
               <span>Save Product to Portfolio</span>
             )}
           </button>
-
         </div>
       </form>
     </div>

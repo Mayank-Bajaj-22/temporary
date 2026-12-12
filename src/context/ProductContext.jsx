@@ -18,26 +18,44 @@ export function ProductProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Load all products and categories
-  const loadData = useCallback(async () => {
+  const loadCategories = useCallback(async () => {
     try {
-      setLoading(true);
-      setError(null);
-
-      const [loadedProducts, loadedCategories] = await Promise.all([
-        getProducts({ includeUnavailable: true, sortBy: 'featured' }),
-        getCategories(),
-      ]);
-
-      setProducts(loadedProducts);
+      const loadedCategories = await getCategories();
       setCategories(loadedCategories);
+      return loadedCategories;
     } catch (err) {
-      console.error('Failed to load products/categories in ProductProvider:', err);
-      setError(err.message || 'Failed to load portfolio catalogue');
-    } finally {
-      setLoading(false);
+      console.error('Failed to load categories:', err);
+      throw err;
     }
   }, []);
+
+  // Load all products and categories
+  const loadData = useCallback(async () => {
+  try {
+    setLoading(true);
+    setError(null);
+
+    const [loadedProducts, loadedCategories] = await Promise.all([
+      getProducts({
+        includeUnavailable: true,
+        sortBy: 'featured',
+      }),
+      getCategories(),
+    ]);
+
+    setProducts(loadedProducts);
+    setCategories(loadedCategories);
+  } catch (err) {
+    console.error(
+      'Failed to load products/categories in ProductProvider:',
+      err
+    );
+
+    setError(err.message || 'Failed to load portfolio catalogue');
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   useEffect(() => {
     loadData();
@@ -117,19 +135,23 @@ export function ProductProvider({ children }) {
   }, [products]);
 
   const value = {
-    products,
-    categories,
-    loading,
-    error,
-    refreshProducts: loadData,
-    addProduct,
-    updateProduct,
-    deleteProduct,
-    getProductById,
-    getProductBySlug,
-    stats,
-    isSupabaseLive: isSupabaseConfigured(),
-  };
+  products,
+  categories,
+  loading,
+  error,
+
+  refreshProducts: loadData,
+  refreshCategories: loadCategories,
+
+  addProduct,
+  updateProduct,
+  deleteProduct,
+  getProductById,
+  getProductBySlug,
+  stats,
+
+  isSupabaseLive: isSupabaseConfigured(),
+};
 
   return (
     <ProductContext.Provider value={value}>

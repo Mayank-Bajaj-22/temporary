@@ -19,6 +19,7 @@ import AdminProducts from './pages/admin/AdminProducts';
 import AdminProductNew from './pages/admin/AdminProductNew';
 import AdminProductEdit from './pages/admin/AdminProductEdit';
 import AdminLogin from './pages/admin/AdminLogin';
+import AdminCategories from "./pages/admin/AdminCategories";
 
 import { AuthProvider } from './context/AuthContext';
 
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="products" element={<AdminProducts />} />
             <Route path="products/new" element={<AdminProductNew />} />
             <Route path="products/:id/edit" element={<AdminProductEdit />} />
+            <Route path="categories" element={<AdminCategories />} />
           </Route>
         </Routes>
       </BrowserRouter>

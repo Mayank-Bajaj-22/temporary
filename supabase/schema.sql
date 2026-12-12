@@ -231,3 +231,24 @@ CREATE POLICY "Admins can delete product images"
 -- VALUES ('<USER_UUID_FROM_AUTH_USERS>', 'admin@buddhahome.in')
 -- ON CONFLICT (id) DO NOTHING;
 -- ====================================================================
+
+-- Dynamic category support
+
+ALTER TABLE public.categories
+ADD COLUMN IF NOT EXISTS parent_id UUID
+REFERENCES public.categories(id)
+ON DELETE RESTRICT;
+
+ALTER TABLE public.categories
+ADD COLUMN IF NOT EXISTS is_featured BOOLEAN
+NOT NULL DEFAULT false;
+
+ALTER TABLE public.categories
+ADD COLUMN IF NOT EXISTS is_active BOOLEAN
+NOT NULL DEFAULT true;
+
+CREATE INDEX IF NOT EXISTS idx_categories_parent_id
+ON public.categories(parent_id);
+
+CREATE INDEX IF NOT EXISTS idx_categories_active
+ON public.categories(is_active);
