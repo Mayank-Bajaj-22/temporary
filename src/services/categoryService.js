@@ -145,23 +145,41 @@ export async function createCategory(category) {
 export async function updateCategory(id, category) {
   requireSupabase();
 
+  if (!id) {
+    throw new Error("Category ID is required.");
+  }
+
   const payload = buildCategoryPayload(category);
 
-  const { data, error } = await supabase
+  const { count, error } = await supabase
     .from("categories")
-    .update(payload)
-    .eq("id", id)
-    .select()
-    .single();
+    .update(payload, { count: "exact" })
+    .eq("id", id);
 
   if (error) {
     if (error.code === "23505") {
       throw new Error("A category with this slug already exists.");
     }
+
     throw new Error(error.message);
   }
 
-  return mapCategory(data);
+  if (count === 0) {
+    throw new Error(
+      "No category was updated. Check category ID and Supabase UPDATE permissions/RLS."
+    );
+  }
+
+  return {
+    id,
+    ...category,
+    ...payload,
+    sortOrder: payload.sort_order,
+    isActive: payload.is_active,
+    featured: payload.is_featured,
+    parentId: payload.parent_id,
+    image: payload.image_path || DEFAULT_IMAGE,
+  };
 }
 
 export async function deleteCategory(id) {
