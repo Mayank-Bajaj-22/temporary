@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -5,13 +6,13 @@ import {
   Upload,
   X,
   AlertCircle,
-  TreePine,
   Loader2,
   ImagePlus,
 } from "lucide-react";
 
 import { useProducts } from "../../context/ProductContext";
 import { uploadProductImage } from "../../services/productService";
+import ProductCategoryFields from "../../components/admin/ProductCategoryFields";
 import Button from "../../components/ui/Button";
 
 // Convert product name into URL-friendly slug
@@ -27,7 +28,12 @@ const slugify = (text) => {
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-const VALID_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const VALID_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+];
 
 export default function AdminProductNew() {
   const { categories, addProduct, products } = useProducts();
@@ -35,7 +41,7 @@ export default function AdminProductNew() {
   const [formData, setFormData] = useState({
     name: "",
     slug: "",
-    categorySlug: "",
+    categoryId: "",
     description: "",
     featured: false,
     isNewArrival: true,
@@ -49,24 +55,6 @@ export default function AdminProductNew() {
   const [generalError, setGeneralError] = useState("");
 
   const imageUrlsRef = useRef(new Set());
-
-  // Set the first available category when categories load
-  useEffect(() => {
-    if (!categories.length) return;
-
-    setFormData((prev) => {
-      const categoryExists = categories.some(
-        (category) => category.slug === prev.categorySlug,
-      );
-
-      if (categoryExists) return prev;
-
-      return {
-        ...prev,
-        categorySlug: categories[0].slug,
-      };
-    });
-  }, [categories]);
 
   // Cleanup preview URLs when component unmounts
   useEffect(() => {
@@ -113,13 +101,15 @@ export default function AdminProductNew() {
     for (const file of files) {
       if (!VALID_TYPES.includes(file.type)) {
         setGeneralError(
-          `${file.name}: Please select JPEG, PNG, WebP or AVIF images.`,
+          `${file.name}: Please select JPEG, PNG, WebP or AVIF images.`
         );
         continue;
       }
 
       if (file.size > MAX_FILE_SIZE) {
-        setGeneralError(`${file.name}: Image must be smaller than 5 MB.`);
+        setGeneralError(
+          `${file.name}: Image must be smaller than 5 MB.`
+        );
         continue;
       }
 
@@ -171,8 +161,8 @@ export default function AdminProductNew() {
       errs.slug = "Slug is required";
     }
 
-    if (!formData.categorySlug) {
-      errs.category = "Please select a category";
+    if (!formData.categoryId) {
+      errs.category = "Please select a product category";
     }
 
     if (!formData.description.trim()) {
@@ -180,7 +170,8 @@ export default function AdminProductNew() {
     }
 
     const duplicate = products.some(
-      (product) => product.slug?.toLowerCase() === formData.slug.toLowerCase(),
+      (product) =>
+        product.slug?.toLowerCase() === formData.slug.toLowerCase()
     );
 
     if (duplicate) {
@@ -210,12 +201,14 @@ export default function AdminProductNew() {
 
       if (selectedImages.length > 0) {
         imageUrls = await Promise.all(
-          selectedImages.map(({ file }) => uploadProductImage(file)),
+          selectedImages.map(({ file }) => uploadProductImage(file))
         );
       }
 
+      // Find selected product category by its UUID
       const matchedCategory = categories.find(
-        (category) => category.slug === formData.categorySlug,
+        (category) =>
+          String(category.id) === String(formData.categoryId)
       );
 
       if (!matchedCategory) {
@@ -225,9 +218,12 @@ export default function AdminProductNew() {
       const productPayload = {
         name: formData.name.trim(),
         slug: formData.slug.trim(),
+
+        // Save the actual product category, not its parent collection.
         category: matchedCategory.name,
         categorySlug: matchedCategory.slug,
-        categoryId: matchedCategory.id || null,
+        categoryId: matchedCategory.id,
+
         description: formData.description.trim(),
         images: imageUrls,
         featured: formData.featured,
@@ -248,7 +244,7 @@ export default function AdminProductNew() {
       setFormData({
         name: "",
         slug: "",
-        categorySlug: categories[0]?.slug || "",
+        categoryId: "",
         description: "",
         featured: false,
         isNewArrival: true,
@@ -263,7 +259,10 @@ export default function AdminProductNew() {
       alert("Product successfully uploaded!");
     } catch (err) {
       console.error("Failed to save product:", err);
-      setGeneralError(err.message || "Failed to save product.");
+
+      setGeneralError(
+        err.message || "Failed to save product."
+      );
     } finally {
       setSaving(false);
     }
@@ -271,6 +270,7 @@ export default function AdminProductNew() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+
       {/* Header */}
       <div>
         <Link
@@ -299,19 +299,23 @@ export default function AdminProductNew() {
             <strong className="block font-semibold">
               Could not save product
             </strong>
+
             <p>{generalError}</p>
           </div>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
+
         {/* Core Details */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
+
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Core Details
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
             {/* Product Name */}
             <div>
               <label
@@ -335,7 +339,9 @@ export default function AdminProductNew() {
               />
 
               {errors.name && (
-                <p className="text-xs text-rose-600 mt-1">{errors.name}</p>
+                <p className="text-xs text-rose-600 mt-1">
+                  {errors.name}
+                </p>
               )}
             </div>
 
@@ -362,7 +368,9 @@ export default function AdminProductNew() {
               />
 
               {errors.slug ? (
-                <p className="text-xs text-rose-600 mt-1">{errors.slug}</p>
+                <p className="text-xs text-rose-600 mt-1">
+                  {errors.slug}
+                </p>
               ) : (
                 <p className="text-[11px] text-[#777166] mt-1">
                   Public URL: /products/{formData.slug || "piece-slug"}
@@ -371,43 +379,29 @@ export default function AdminProductNew() {
             </div>
           </div>
 
-          {/* Category */}
+          {/* Collection and Product Category */}
           <div>
-            <label
-              htmlFor="category"
-              className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
-            >
-              Collection Category <span className="text-rose-600">*</span>
-            </label>
+            <div className="mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#29251F]">
+                Product Classification
+              </h3>
 
-            <select
-              id="category"
-              value={formData.categorySlug}
-              onChange={(e) =>
+              <p className="text-[11px] text-[#777166] mt-1">
+                First select a collection, then select its product category.
+              </p>
+            </div>
+
+            <ProductCategoryFields
+              categories={categories}
+              categoryId={formData.categoryId}
+              onChange={(value) =>
                 setFormData((prev) => ({
                   ...prev,
-                  categorySlug: e.target.value,
+                  categoryId: value,
                 }))
               }
-              className="w-full px-3.5 py-2.5 bg-[#F7F5F0] border border-[#E8E3D9] focus:border-[#76501F] rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors"
-            >
-              <option value="">Select a category</option>
-
-              {categories
-                .filter(
-                  (category) =>
-                    category.is_active !== false && category.isActive !== false,
-                )
-                .map((category) => (
-                  <option key={category.id} value={category.slug}>
-                    {category.name}
-                  </option>
-                ))}
-            </select>
-
-            {errors.category && (
-              <p className="text-xs text-rose-600 mt-1">{errors.category}</p>
-            )}
+              errors={errors}
+            />
           </div>
 
           {/* Description */}
@@ -438,13 +432,16 @@ export default function AdminProductNew() {
             />
 
             {errors.description && (
-              <p className="text-xs text-rose-600 mt-1">{errors.description}</p>
+              <p className="text-xs text-rose-600 mt-1">
+                {errors.description}
+              </p>
             )}
           </div>
         </div>
 
         {/* Multiple Product Images */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
+
           <div className="border-b border-[#E8E3D9] pb-3">
             <h2 className="font-serif text-lg text-[#281A10]">
               Product Imagery
@@ -458,6 +455,7 @@ export default function AdminProductNew() {
           {/* Image Previews */}
           {selectedImages.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+
               {selectedImages.map((image, index) => (
                 <div
                   key={image.previewUrl}
@@ -489,6 +487,7 @@ export default function AdminProductNew() {
 
           {/* Upload Input */}
           <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-[#D8CEBB] rounded-xl bg-[#F7F5F0]/60">
+
             <div className="w-12 h-12 rounded-full bg-[#76501F]/10 flex items-center justify-center mb-3">
               <ImagePlus className="w-6 h-6 text-[#76501F]" />
             </div>
@@ -527,11 +526,14 @@ export default function AdminProductNew() {
 
         {/* Visibility & Badges */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-4">
+
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Visibility & Badges
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+            {/* Available */}
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
               <input
                 type="checkbox"
@@ -549,12 +551,14 @@ export default function AdminProductNew() {
                 <span className="text-xs font-semibold text-[#29251F] block">
                   Available to Commission
                 </span>
+
                 <span className="text-[10px] text-[#777166]">
                   Visible in active studio catalogue
                 </span>
               </div>
             </label>
 
+            {/* Featured */}
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
               <input
                 type="checkbox"
@@ -572,12 +576,14 @@ export default function AdminProductNew() {
                 <span className="text-xs font-semibold text-[#29251F] block">
                   Portfolio Highlight
                 </span>
+
                 <span className="text-[10px] text-[#777166]">
                   Display in featured sections
                 </span>
               </div>
             </label>
 
+            {/* New Arrival */}
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
               <input
                 type="checkbox"
@@ -595,16 +601,19 @@ export default function AdminProductNew() {
                 <span className="text-xs font-semibold text-[#29251F] block">
                   New Turning
                 </span>
+
                 <span className="text-[10px] text-[#777166]">
                   Display with 'New' banner
                 </span>
               </div>
             </label>
+
           </div>
         </div>
 
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-3 pt-2">
+
           <Button
             to="/admin/products"
             variant="ghost"
@@ -628,6 +637,7 @@ export default function AdminProductNew() {
               <span>Save Product to Portfolio</span>
             )}
           </button>
+
         </div>
       </form>
     </div>

@@ -62,25 +62,67 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [heroSlides.length]);
 
-  // Group products by category
+  
+  // GROUP PRODUCTS BY COLLECTION
+
   const normalizeSlug = (value) =>
-    String(value || "")
-      .trim()
-      .toLowerCase();
+    String(value || "").trim().toLowerCase();
 
-  const productsByCategory = categories.reduce((acc, cat) => {
-    const categorySlug = normalizeSlug(cat.slug);
+  const getParentId = (category) =>
+    category?.parentId || category?.parent_id || null;
 
-    acc[categorySlug] = products
-      .filter(
-        (product) =>
-          normalizeSlug(product.categorySlug) === categorySlug &&
-          product.available !== false,
-      )
+  const rootCategory = categories.find(
+    (category) =>
+      normalizeSlug(category.name) === "collections" &&
+      !getParentId(category),
+  );
+
+  const collections = categories.filter(
+    (category) =>
+      getParentId(category) === rootCategory?.id &&
+      category.is_active !== false &&
+      category.isActive !== false,
+  );
+
+  const collectionSections = collections.map((collection) => {
+    const childCategories = categories.filter(
+      (category) =>
+        getParentId(category) === collection.id &&
+        category.is_active !== false &&
+        category.isActive !== false,
+    );
+
+    const childCategoryIds = new Set(
+      childCategories.map((category) => String(category.id)),
+    );
+
+    const childCategorySlugs = new Set(
+      childCategories.map((category) => normalizeSlug(category.slug)),
+    );
+
+    const collectionProducts = products
+      .filter((product) => {
+        if (product.available === false) return false;
+
+        const productCategoryId = product.categoryId
+          ? String(product.categoryId)
+          : "";
+
+        const productCategorySlug = normalizeSlug(product.categorySlug);
+
+        return (
+          (productCategoryId && childCategoryIds.has(productCategoryId)) ||
+          (!productCategoryId &&
+            childCategorySlugs.has(productCategorySlug))
+        );
+      })
       .slice(0, 4);
 
-    return acc;
-  }, {});
+    return {
+      ...collection,
+      products: collectionProducts,
+    };
+  });
 
   return (
     <div className="pb-20">
@@ -160,85 +202,87 @@ export default function Home() {
         </Link>
       </section>
 
-      {/* PER-CATEGORY PRODUCT SECTIONS */}
-      {categories.map((category) => {
-        const categoryProducts =
-          productsByCategory[normalizeSlug(category.slug)] || [];
+      
+  {/* COLLECTION PRODUCT SECTIONS */}
 
-        if (categoryProducts.length === 0) return null;
+  {collectionSections.map((collection) => {
+    const collectionProducts = collection.products;
 
-        return (
-          <section
-            key={category.slug}
-            className="py-14 sm:py-20 border-b border-[#E8E3D9] last:border-b-0"
-          >
-            <Container>
-              {/* Section Header */}
-              <div className="flex items-end justify-between mb-8 sm:mb-10">
-                <div>
-                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-sans font-semibold tracking-normal text-[#29251F] lowercase">
-                    {category.name}
-                  </h2>
+    if (collectionProducts.length === 0) return null;
 
-                  <p className="mt-1.5 text-sm text-[#777166] max-w-lg leading-relaxed hidden sm:block">
-                    {category.description}
-                  </p>
-                </div>
+    return (
+      <section
+        key={collection.id}
+        className="py-14 sm:py-20 border-b border-[#E8E3D9] last:border-b-0"
+      >
+        <Container>
+          {/* Section Header */}
+          <div className="flex items-end justify-between mb-8 sm:mb-10">
+            <div>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-sans font-semibold tracking-normal text-[#29251F] lowercase">
+                {collection.name}
+              </h2>
 
-                <Link
-                  to={`/categories/${category.slug}`}
-                  className="group hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.15em] uppercase text-[#76501F] hover:text-[#281A10] transition-colors border-b border-[#76501F]/40 hover:border-[#281A10] pb-0.5 shrink-0 ml-6"
-                >
-                  <span className="relative inline-block h-[1.5em] overflow-hidden leading-[1.5]">
-                    <span className="block transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
-                      View All
-                    </span>
+              <p className="mt-1.5 text-sm text-[#777166] max-w-lg leading-relaxed hidden sm:block">
+                {collection.description ||
+                  `Explore our handcrafted ${collection.name} collection.`}
+              </p>
+            </div>
 
-                    <span className="absolute left-0 top-full whitespace-nowrap transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
-                      View All
-                    </span>
-                  </span>
+            <Link
+              to={`/categories/${collection.slug}`}
+              className="group hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.15em] uppercase text-[#76501F] hover:text-[#281A10] transition-colors border-b border-[#76501F]/40 hover:border-[#281A10] pb-0.5 shrink-0 ml-6"
+            >
+              <span className="relative inline-block h-[1.5em] overflow-hidden leading-[1.5]">
+                <span className="block transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
+                  View All
+                </span>
 
-                  <ChevronRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-                </Link>
-              </div>
+                <span className="absolute left-0 top-full whitespace-nowrap transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
+                  View All
+                </span>
+              </span>
 
-              {/* Products Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
-                {categoryProducts.map((product, index) => (
-                  <ProductCard
-                    key={product.id || product.slug}
-                    product={{
-                      ...product,
-                      animationIndex: index,
-                    }}
-                  />
-                ))}
-              </div>
+              <ChevronRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
+          </div>
 
-              {/* View All Button */}
-              <div className="mt-10 text-center">
-                <Link
-                  to={`/categories/${category.slug}`}
-                  className="group inline-flex items-center justify-center gap-2 px-10 py-3 bg-[#281A10] text-[#F7F5F0] text-xs font-semibold tracking-[0.2em] uppercase hover:bg-[#76501F] transition-colors duration-300 rounded-sm"
-                >
-                  <span className="relative inline-block h-[1.5em] overflow-hidden leading-[1.5]">
-                    <span className="block transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
-                      View All
-                    </span>
+          {/* Products Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
+            {collectionProducts.map((product, index) => (
+              <ProductCard
+                key={product.id || product.slug}
+                product={{
+                  ...product,
+                  animationIndex: index,
+                }}
+              />
+            ))}
+          </div>
 
-                    <span className="absolute left-0 top-full whitespace-nowrap transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
-                      View All
-                    </span>
-                  </span>
+          {/* View All Button */}
+          <div className="mt-10 text-center">
+            <Link
+              to={`/categories/${collection.slug}`}
+              className="group inline-flex items-center justify-center gap-2 px-10 py-3 bg-[#281A10] text-[#F7F5F0] text-xs font-semibold tracking-[0.2em] uppercase hover:bg-[#76501F] transition-colors duration-300 rounded-sm"
+            >
+              <span className="relative inline-block h-[1.5em] overflow-hidden leading-[1.5]">
+                <span className="block transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
+                  View All
+                </span>
 
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </Container>
-          </section>
-        );
-      })}
+                <span className="absolute left-0 top-full whitespace-nowrap transition-transform duration-500 ease-[0.22,1,0.36,1] group-hover:-translate-y-full">
+                  View All
+                </span>
+              </span>
+
+              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </Container>
+      </section>
+    );
+  })}
 
       {/* BRAND STORY SECTION */}
       <section className="bg-[#281A10] text-[#F7F5F0] overflow-hidden">

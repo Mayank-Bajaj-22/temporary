@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
-  Upload,
   X,
   AlertCircle,
   TreePine,
@@ -11,8 +10,10 @@ import {
   Loader2,
   ImagePlus,
 } from 'lucide-react';
+
 import { useProducts } from '../../context/ProductContext';
 import { uploadProductImage } from '../../services/productService';
+import ProductCategoryFields from '../../components/admin/ProductCategoryFields';
 import Button from '../../components/ui/Button';
 
 const slugify = (text) =>
@@ -41,35 +42,39 @@ export default function AdminProductEdit() {
   const [formData, setFormData] = useState({
     name: '',
     slug: '',
-    categorySlug: '',
+    categoryId: '',
     description: '',
     featured: false,
     isNewArrival: false,
     available: true,
   });
 
-  // Existing images saved in Supabase
   const [existingImages, setExistingImages] = useState([]);
-
-  // Newly selected image files
   const [imageFiles, setImageFiles] = useState([]);
-
-  // Local preview URLs for newly selected files
   const [newPreviews, setNewPreviews] = useState([]);
 
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
 
-  // Load product details
+  // Load existing product details
   useEffect(() => {
     if (!product) return;
+
+    // Prefer categoryId. Fallback to categorySlug for older products.
+    const savedCategory =
+      categories.find(
+        (category) =>
+          String(category.id) === String(product.categoryId)
+      ) ||
+      categories.find(
+        (category) => category.slug === product.categorySlug
+      );
 
     setFormData({
       name: product.name || '',
       slug: product.slug || '',
-      categorySlug:
-        product.categorySlug || categories[0]?.slug || '',
+      categoryId: savedCategory?.id || '',
       description: product.description || '',
       featured: Boolean(product.featured),
       isNewArrival: Boolean(product.isNewArrival),
@@ -82,7 +87,7 @@ export default function AdminProductEdit() {
     setExistingImages(product.images || []);
   }, [product, categories]);
 
-  // Cleanup local preview URLs
+  // Cleanup preview URLs
   useEffect(() => {
     return () => {
       newPreviews.forEach((url) => URL.revokeObjectURL(url));
@@ -106,12 +111,15 @@ export default function AdminProductEdit() {
     return (
       <div className="py-20 text-center max-w-md mx-auto">
         <TreePine className="w-16 h-16 text-[#76501F]/40 mx-auto mb-3" />
+
         <h2 className="font-serif text-2xl text-[#281A10]">
           Product Not Found
         </h2>
+
         <p className="text-xs text-[#777166] mt-1 mb-6">
           The product ID "{id}" does not exist in the active catalogue.
         </p>
+
         <Button to="/admin/products" variant="primary" icon={ArrowLeft}>
           Return to Products List
         </Button>
@@ -159,6 +167,7 @@ export default function AdminProductEdit() {
     setGeneralError('');
 
     const newFiles = [...imageFiles, ...selectedFiles];
+
     const newUrls = selectedFiles.map((file) =>
       URL.createObjectURL(file)
     );
@@ -166,18 +175,17 @@ export default function AdminProductEdit() {
     setImageFiles(newFiles);
     setNewPreviews((prev) => [...prev, ...newUrls]);
 
-    // Allow selecting the same file again later
     e.target.value = '';
   };
 
-  // Remove an existing Supabase image
+  // Remove existing Supabase image
   const removeExistingImage = (index) => {
     setExistingImages((prev) =>
       prev.filter((_, i) => i !== index)
     );
   };
 
-  // Remove a newly selected image
+  // Remove newly selected image
   const removeNewImage = (index) => {
     URL.revokeObjectURL(newPreviews[index]);
 
@@ -202,6 +210,10 @@ export default function AdminProductEdit() {
       errs.slug = 'Slug is required';
     }
 
+    if (!formData.categoryId) {
+      errs.categoryId = 'Please select a product category';
+    }
+
     if (!formData.description.trim()) {
       errs.description = 'Description is required';
     }
@@ -221,6 +233,7 @@ export default function AdminProductEdit() {
     }
 
     setErrors(errs);
+
     return Object.keys(errs).length === 0;
   };
 
@@ -234,7 +247,7 @@ export default function AdminProductEdit() {
     try {
       setSaving(true);
 
-      // Upload all newly selected images
+      // Upload newly selected images
       let uploadedUrls = [];
 
       if (imageFiles.length > 0) {
@@ -249,21 +262,29 @@ export default function AdminProductEdit() {
         ...uploadedUrls,
       ];
 
+      // Match selected child category by UUID
       const matchedCategory = categories.find(
-        (c) => c.slug === formData.categorySlug
+        (category) =>
+          String(category.id) === String(formData.categoryId)
       );
+
+      if (!matchedCategory) {
+        throw new Error(
+          'Selected product category was not found. Please select it again.'
+        );
+      }
 
       const updatedPayload = {
         name: formData.name.trim(),
         slug: formData.slug.trim(),
-        category: matchedCategory
-          ? matchedCategory.name
-          : product.category,
-        categorySlug: formData.categorySlug,
-        categoryId:
-          matchedCategory?.id || product.categoryId || null,
+
+        category: matchedCategory.name,
+        categorySlug: matchedCategory.slug,
+        categoryId: matchedCategory.id,
+
         description: formData.description.trim(),
         images: finalImages,
+
         featured: formData.featured,
         isNewArrival: formData.isNewArrival,
         available: formData.available,
@@ -274,6 +295,7 @@ export default function AdminProductEdit() {
       navigate('/admin/products');
     } catch (err) {
       console.error('Failed to update product:', err);
+
       setGeneralError(
         err.message || 'Failed to update product in database.'
       );
@@ -284,6 +306,7 @@ export default function AdminProductEdit() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -318,29 +341,38 @@ export default function AdminProductEdit() {
         </Link>
       </div>
 
-      {/* Error */}
+      {/* General Error */}
       {generalError && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+
           <div>
             <strong className="block font-semibold">
               Could not update product
             </strong>
+
             <p>{generalError}</p>
           </div>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
+
         {/* Core Details */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
+
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Core Details
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+            {/* Product Name */}
             <div>
-              <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1">
+              <label
+                htmlFor="name"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
+              >
                 Product Name *
               </label>
 
@@ -364,8 +396,12 @@ export default function AdminProductEdit() {
               )}
             </div>
 
+            {/* Slug */}
             <div>
-              <label htmlFor="slug" className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1">
+              <label
+                htmlFor="slug"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
+              >
                 URL Slug *
               </label>
 
@@ -392,34 +428,35 @@ export default function AdminProductEdit() {
                 </p>
               )}
             </div>
+
           </div>
 
-          <div>
-            <label htmlFor="category" className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1">
-              Collection Category *
-            </label>
+          {/* Collection + Product Category */}
+          <ProductCategoryField
+            categories={categories}
+            categoryId={formData.categoryId}
+            onChange={(categoryId) => {
+              setFormData((prev) => ({
+                ...prev,
+                categoryId,
+              }));
 
-            <select
-              id="category"
-              value={formData.categorySlug}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  categorySlug: e.target.value,
-                })
-              }
-              className="w-full px-3.5 py-2.5 bg-[#F7F5F0] border border-[#E8E3D9] rounded-sm text-sm focus:outline-none focus:border-[#76501F]"
+              setErrors((prev) => ({
+                ...prev,
+                categoryId: '',
+              }));
+            }}
+            errors={{
+              category: errors.categoryId,
+            }}
+          />
+
+          {/* Description */}
+          <div>
+            <label
+              htmlFor="description"
+              className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
             >
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1">
               Description *
             </label>
 
@@ -442,10 +479,12 @@ export default function AdminProductEdit() {
               </p>
             )}
           </div>
+
         </div>
 
-        {/* Multiple Product Images */}
+        {/* Product Images */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-4">
+
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Product Images
           </h2>
@@ -457,6 +496,7 @@ export default function AdminProductEdit() {
 
           {/* Image Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+
             {existingImages.map((url, index) => (
               <div
                 key={`existing-${index}`}
@@ -508,6 +548,7 @@ export default function AdminProductEdit() {
                 </span>
               </div>
             ))}
+
           </div>
 
           {/* Upload Button */}
@@ -539,15 +580,18 @@ export default function AdminProductEdit() {
               </p>
             )}
           </div>
+
         </div>
 
         {/* Visibility */}
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-4">
+
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Visibility & Badges
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
               <input
                 type="checkbox"
@@ -560,6 +604,7 @@ export default function AdminProductEdit() {
                 }
                 className="w-4 h-4"
               />
+
               <span className="text-xs font-semibold text-[#29251F]">
                 Available to Commission
               </span>
@@ -577,6 +622,7 @@ export default function AdminProductEdit() {
                 }
                 className="w-4 h-4"
               />
+
               <span className="text-xs font-semibold text-[#29251F]">
                 Portfolio Highlight
               </span>
@@ -594,15 +640,18 @@ export default function AdminProductEdit() {
                 }
                 className="w-4 h-4"
               />
+
               <span className="text-xs font-semibold text-[#29251F]">
                 New Turning
               </span>
             </label>
+
           </div>
         </div>
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3 pt-2">
+
           <Button
             to="/admin/products"
             variant="ghost"
@@ -626,7 +675,9 @@ export default function AdminProductEdit() {
               'Save Changes to Portfolio'
             )}
           </button>
+
         </div>
+
       </form>
     </div>
   );
