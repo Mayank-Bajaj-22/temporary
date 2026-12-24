@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+
 import {
   ArrowLeft,
   Upload,
@@ -12,7 +13,6 @@ import {
 
 import { useProducts } from "../../context/ProductContext";
 import { uploadProductImage } from "../../services/productService";
-import ProductCategoryFields from "../../components/admin/ProductCategoryFields";
 import Button from "../../components/ui/Button";
 
 // Convert product name into URL-friendly slug
@@ -35,46 +35,166 @@ const VALID_TYPES = [
   "image/avif",
 ];
 
-export default function AdminProductNew() {
-  const { categories, addProduct, products } = useProducts();
+// Support both frontend and database category structures
+const getParentId = (category) =>
+  category?.parentId || category?.parent_id || null;
 
+const isActiveCategory = (category) =>
+  category.isActive !== false &&
+  category.is_active !== false;
+
+const INITIAL_FORM_DATA = {
+  name: "",
+  slug: "",
+  categoryId: "",
+  description: "",
+  featured: false,
+  isNewArrival: true,
+  available: true,
+};
+
+export default function AdminProductNew() {
+  const {
+    categories,
+    addProduct,
+    products,
+  } = useProducts();
+
+  // Product form state
   const [formData, setFormData] = useState({
-    name: "",
-    slug: "",
-    categoryId: "",
-    description: "",
-    featured: false,
-    isNewArrival: true,
-    available: true,
+    ...INITIAL_FORM_DATA,
   });
 
+  // Selected parent collection
+  const [selectedCollectionId, setSelectedCollectionId] =
+    useState("");
+
+  // Image state
   const [selectedImages, setSelectedImages] = useState([]);
-  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
+
+  // Form states
+  const [isSlugManuallyEdited, setIsSlugManuallyEdited] =
+    useState(false);
+
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [generalError, setGeneralError] = useState("");
 
   const imageUrlsRef = useRef(new Set());
 
-  // Cleanup preview URLs when component unmounts
+  // ==========================================
+  // CATEGORY HIERARCHY
+  // ==========================================
+
+  // Get active categories only
+  const activeCategories = categories.filter(isActiveCategory);
+
+  // Find root category: Collections
+  const rootCategory = activeCategories.find(
+    (category) =>
+      category.name?.trim().toLowerCase() === "collections" &&
+      !getParentId(category)
+  );
+
+  // Get collections under root
+  // Solid Wood, Hand Painted & Resin, Marble & Stone
+  const collections = rootCategory
+    ? activeCategories
+        .filter(
+          (category) =>
+            getParentId(category) === rootCategory.id
+        )
+        .sort(
+          (a, b) =>
+            (a.sortOrder ?? a.sort_order ?? 0) -
+            (b.sortOrder ?? b.sort_order ?? 0)
+        )
+    : [];
+
+  // Get product categories under selected collection
+  const productCategories = selectedCollectionId
+    ? activeCategories
+        .filter(
+          (category) =>
+            getParentId(category) === selectedCollectionId
+        )
+        .sort(
+          (a, b) =>
+            (a.sortOrder ?? a.sort_order ?? 0) -
+            (b.sortOrder ?? b.sort_order ?? 0)
+        )
+    : [];
+
+  // ==========================================
+  // CLEANUP IMAGE PREVIEW URLS
+  // ==========================================
+
   useEffect(() => {
+    const imageUrls = imageUrlsRef.current;
+
     return () => {
-      imageUrlsRef.current.forEach((url) => {
+      imageUrls.forEach((url) => {
         URL.revokeObjectURL(url);
       });
 
-      imageUrlsRef.current.clear();
+      imageUrls.clear();
     };
   }, []);
 
-  // Product name and automatic slug
+  // ==========================================
+  // FORM HANDLERS
+  // ==========================================
+
+  // Handle collection change
+  const handleCollectionChange = (e) => {
+    const collectionId = e.target.value;
+
+    setSelectedCollectionId(collectionId);
+
+    // Reset product category when collection changes
+    setFormData((prev) => ({
+      ...prev,
+      categoryId: "",
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      collection: "",
+      category: "",
+    }));
+  };
+
+  // Handle product category change
+  const handleCategoryChange = (e) => {
+    const categoryId = e.target.value;
+
+    setFormData((prev) => ({
+      ...prev,
+      categoryId,
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      category: "",
+    }));
+  };
+
+  // Product name and automatic slug generation
   const handleNameChange = (e) => {
     const newName = e.target.value;
 
     setFormData((prev) => ({
       ...prev,
       name: newName,
-      slug: isSlugManuallyEdited ? prev.slug : slugify(newName),
+      slug: isSlugManuallyEdited
+        ? prev.slug
+        : slugify(newName),
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      name: "",
+      ...(!isSlugManuallyEdited ? { slug: "" } : {}),
     }));
   };
 
@@ -86,7 +206,29 @@ export default function AdminProductNew() {
       ...prev,
       slug: slugify(e.target.value),
     }));
+
+    setErrors((prev) => ({
+      ...prev,
+      slug: "",
+    }));
   };
+
+  // Description change
+  const handleDescriptionChange = (e) => {
+    setFormData((prev) => ({
+      ...prev,
+      description: e.target.value,
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      description: "",
+    }));
+  };
+
+  // ==========================================
+  // IMAGE HANDLERS
+  // ==========================================
 
   // Select multiple images
   const handleImageChange = (e) => {
@@ -99,17 +241,21 @@ export default function AdminProductNew() {
     const validFiles = [];
 
     for (const file of files) {
+      // Validate image format
       if (!VALID_TYPES.includes(file.type)) {
         setGeneralError(
           `${file.name}: Please select JPEG, PNG, WebP or AVIF images.`
         );
+
         continue;
       }
 
+      // Validate image size
       if (file.size > MAX_FILE_SIZE) {
         setGeneralError(
           `${file.name}: Image must be smaller than 5 MB.`
         );
+
         continue;
       }
 
@@ -128,50 +274,85 @@ export default function AdminProductNew() {
         };
       });
 
-      setSelectedImages((prev) => [...prev, ...newImages]);
+      setSelectedImages((prev) => [
+        ...prev,
+        ...newImages,
+      ]);
     }
 
     // Allow selecting the same image again
     e.target.value = "";
   };
 
-  // Remove a selected image
+  // Remove selected image
   const removeImage = (index) => {
-    setSelectedImages((prev) => {
-      const imageToRemove = prev[index];
+    const imageToRemove = selectedImages[index];
 
-      if (imageToRemove) {
-        URL.revokeObjectURL(imageToRemove.previewUrl);
-        imageUrlsRef.current.delete(imageToRemove.previewUrl);
-      }
+    if (imageToRemove) {
+      URL.revokeObjectURL(imageToRemove.previewUrl);
 
-      return prev.filter((_, i) => i !== index);
-    });
+      imageUrlsRef.current.delete(
+        imageToRemove.previewUrl
+      );
+    }
+
+    setSelectedImages((prev) =>
+      prev.filter((_, i) => i !== index)
+    );
   };
 
-  // Validate form
+  // ==========================================
+  // FORM VALIDATION
+  // ==========================================
+
   const validate = () => {
     const errs = {};
 
+    // Collection validation
+    if (!selectedCollectionId) {
+      errs.collection = "Please select a collection";
+    } else if (
+      !collections.some(
+        (collection) =>
+          collection.id === selectedCollectionId
+      )
+    ) {
+      errs.collection = "Please select a valid collection";
+    }
+
+    // Product category validation
+    if (!formData.categoryId) {
+      errs.category = "Please select a product category";
+    } else if (
+      !productCategories.some(
+        (category) =>
+          category.id === formData.categoryId
+      )
+    ) {
+      errs.category =
+        "Please select a valid product category";
+    }
+
+    // Product name validation
     if (!formData.name.trim()) {
       errs.name = "Product name is required";
     }
 
+    // Slug validation
     if (!formData.slug.trim()) {
       errs.slug = "Slug is required";
     }
 
-    if (!formData.categoryId) {
-      errs.category = "Please select a product category";
-    }
-
+    // Description validation
     if (!formData.description.trim()) {
       errs.description = "Description is required";
     }
 
+    // Duplicate slug validation
     const duplicate = products.some(
       (product) =>
-        product.slug?.toLowerCase() === formData.slug.toLowerCase()
+        product.slug?.toLowerCase() ===
+        formData.slug.trim().toLowerCase()
     );
 
     if (duplicate) {
@@ -183,9 +364,38 @@ export default function AdminProductNew() {
     return Object.keys(errs).length === 0;
   };
 
-  // Upload all images and save product
+  // ==========================================
+  // RESET FORM
+  // ==========================================
+
+  const resetForm = () => {
+    // Revoke preview URLs
+    imageUrlsRef.current.forEach((url) => {
+      URL.revokeObjectURL(url);
+    });
+
+    imageUrlsRef.current.clear();
+
+    // Reset all form fields
+    setFormData({
+      ...INITIAL_FORM_DATA,
+    });
+
+    setSelectedCollectionId("");
+    setSelectedImages([]);
+    setIsSlugManuallyEdited(false);
+    setErrors({});
+    setGeneralError("");
+  };
+
+  // ==========================================
+  // SAVE PRODUCT
+  // ==========================================
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (saving) return;
 
     setGeneralError("");
 
@@ -194,67 +404,62 @@ export default function AdminProductNew() {
     try {
       setSaving(true);
 
-      // Upload all selected images to Supabase Storage
+      // Find selected child category by UUID
+      const matchedCategory = productCategories.find(
+        (category) =>
+          String(category.id) ===
+          String(formData.categoryId)
+      );
+
+      if (!matchedCategory) {
+        throw new Error(
+          "Please select a valid product category."
+        );
+      }
+
+      // Default image if no image is selected
       let imageUrls = [
         "/images/buddhahome/walnut-scalloped-serving-collection.png",
       ];
 
+      // Upload selected images to Supabase Storage
       if (selectedImages.length > 0) {
         imageUrls = await Promise.all(
-          selectedImages.map(({ file }) => uploadProductImage(file))
+          selectedImages.map(({ file }) =>
+            uploadProductImage(file)
+          )
         );
       }
 
-      // Find selected product category by its UUID
-      const matchedCategory = categories.find(
-        (category) =>
-          String(category.id) === String(formData.categoryId)
-      );
-
-      if (!matchedCategory) {
-        throw new Error("Please select a valid product category.");
-      }
-
+      // Prepare product payload
       const productPayload = {
         name: formData.name.trim(),
+
         slug: formData.slug.trim(),
 
-        // Save the actual product category, not its parent collection.
+        // Save leaf category, not parent collection
         category: matchedCategory.name,
+
         categorySlug: matchedCategory.slug,
+
         categoryId: matchedCategory.id,
 
         description: formData.description.trim(),
+
         images: imageUrls,
+
         featured: formData.featured,
+
         isNewArrival: formData.isNewArrival,
+
         available: formData.available,
       };
 
+      // Save product to Supabase
       await addProduct(productPayload);
 
-      // Revoke all preview URLs
-      imageUrlsRef.current.forEach((url) => {
-        URL.revokeObjectURL(url);
-      });
-
-      imageUrlsRef.current.clear();
-
-      // Reset form
-      setFormData({
-        name: "",
-        slug: "",
-        categoryId: "",
-        description: "",
-        featured: false,
-        isNewArrival: true,
-        available: true,
-      });
-
-      setSelectedImages([]);
-      setIsSlugManuallyEdited(false);
-      setErrors({});
-      setGeneralError("");
+      // Reset form after successful creation
+      resetForm();
 
       alert("Product successfully uploaded!");
     } catch (err) {
@@ -268,16 +473,40 @@ export default function AdminProductNew() {
     }
   };
 
+  // ==========================================
+  // REUSABLE STYLES
+  // ==========================================
+
+  const labelClass =
+    "block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1";
+
+  const getInputClass = (error) =>
+    `w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+      error
+        ? "border-rose-500 bg-rose-50/30"
+        : "border-[#E8E3D9] focus:border-[#76501F]"
+    }`;
+
+  const errorClass = "text-xs text-rose-600 mt-1";
+
+  // ==========================================
+  // UI
+  // ==========================================
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
 
-      {/* Header */}
+      {/* ================================ */}
+      {/* PAGE HEADER */}
+      {/* ================================ */}
+
       <div>
         <Link
           to="/admin/products"
           className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#76501F] hover:text-[#281A10] transition-colors mb-2"
         >
           <ArrowLeft className="w-4 h-4" />
+
           <span>Back to Products</span>
         </Link>
 
@@ -286,13 +515,18 @@ export default function AdminProductNew() {
         </h1>
 
         <p className="text-xs sm:text-sm text-[#777166] mt-1">
-          Create a new handcrafted piece in the BuddhaHome studio catalogue.
+          Create a new handcrafted piece in the
+          BuddhaHome studio catalogue.
         </p>
       </div>
 
-      {/* Error */}
+      {/* ================================ */}
+      {/* GENERAL ERROR */}
+      {/* ================================ */}
+
       {generalError && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-start gap-2.5">
+
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
 
           <div>
@@ -302,56 +536,87 @@ export default function AdminProductNew() {
 
             <p>{generalError}</p>
           </div>
+
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-6"
+      >
 
-        {/* Core Details */}
+        {/* ================================ */}
+        {/* CORE DETAILS */}
+        {/* ================================ */}
+
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
 
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
             Core Details
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-6">
 
-            {/* Product Name */}
+            {/* ============================ */}
+            {/* ROW 1 - LEFT */}
+            {/* COLLECTION NAME */}
+            {/* ============================ */}
+
             <div>
               <label
-                htmlFor="name"
-                className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
+                htmlFor="collection"
+                className={labelClass}
               >
-                Product Name <span className="text-rose-600">*</span>
+                Collection Name{" "}
+                <span className="text-rose-600">*</span>
               </label>
 
-              <input
-                type="text"
-                id="name"
-                value={formData.name}
-                onChange={handleNameChange}
-                placeholder="e.g. Scalloped Teak Platter"
-                className={`w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors ${
-                  errors.name
-                    ? "border-rose-500 bg-rose-50/30"
-                    : "border-[#E8E3D9] focus:border-[#76501F]"
-                }`}
-              />
+              <select
+                id="collection"
+                value={selectedCollectionId}
+                onChange={handleCollectionChange}
+                disabled={saving}
+                className={getInputClass(
+                  errors.collection
+                )}
+              >
+                <option value="">
+                  Select a collection
+                </option>
 
-              {errors.name && (
-                <p className="text-xs text-rose-600 mt-1">
-                  {errors.name}
+                {collections.map((collection) => (
+                  <option
+                    key={collection.id}
+                    value={collection.id}
+                  >
+                    {collection.name}
+                  </option>
+                ))}
+              </select>
+
+              {errors.collection ? (
+                <p className={errorClass}>
+                  {errors.collection}
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#777166] mt-1">
+                  Select the main collection.
                 </p>
               )}
             </div>
 
-            {/* Slug */}
+            {/* ============================ */}
+            {/* ROW 1 - RIGHT */}
+            {/* URL SLUG */}
+            {/* ============================ */}
+
             <div>
               <label
                 htmlFor="slug"
-                className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
+                className={labelClass}
               >
-                URL Slug <span className="text-rose-600">*</span>
+                URL Slug{" "}
+                <span className="text-rose-600">*</span>
               </label>
 
               <input
@@ -360,99 +625,168 @@ export default function AdminProductNew() {
                 value={formData.slug}
                 onChange={handleSlugChange}
                 placeholder="e.g. scalloped-teak-platter"
-                className={`w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors ${
-                  errors.slug
-                    ? "border-rose-500 bg-rose-50/30"
-                    : "border-[#E8E3D9] focus:border-[#76501F]"
-                }`}
+                disabled={saving}
+                className={getInputClass(errors.slug)}
               />
 
               {errors.slug ? (
-                <p className="text-xs text-rose-600 mt-1">
+                <p className={errorClass}>
                   {errors.slug}
                 </p>
               ) : (
-                <p className="text-[11px] text-[#777166] mt-1">
-                  Public URL: /products/{formData.slug || "piece-slug"}
+                <p className="text-[11px] text-[#777166] mt-1 break-all">
+                  Public URL: /products/
+                  {formData.slug || "piece-slug"}
                 </p>
               )}
             </div>
-          </div>
 
-          {/* Collection and Product Category */}
-          <div>
-            <div className="mb-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#29251F]">
-                Product Classification
-              </h3>
+            {/* ============================ */}
+            {/* ROW 2 - LEFT */}
+            {/* PRODUCT CATEGORY */}
+            {/* ============================ */}
 
-              <p className="text-[11px] text-[#777166] mt-1">
-                First select a collection, then select its product category.
-              </p>
+            <div>
+              <label
+                htmlFor="category"
+                className={labelClass}
+              >
+                Product Category{" "}
+                <span className="text-rose-600">*</span>
+              </label>
+
+              <select
+                id="category"
+                value={formData.categoryId}
+                onChange={handleCategoryChange}
+                disabled={
+                  !selectedCollectionId || saving
+                }
+                className={getInputClass(
+                  errors.category
+                )}
+              >
+                <option value="">
+                  {!selectedCollectionId
+                    ? "Select a collection first"
+                    : productCategories.length === 0
+                      ? "No categories available"
+                      : "Select product category"}
+                </option>
+
+                {productCategories.map((category) => (
+                  <option
+                    key={category.id}
+                    value={category.id}
+                  >
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+
+              {errors.category ? (
+                <p className={errorClass}>
+                  {errors.category}
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#777166] mt-1">
+                  Select a category within the collection.
+                </p>
+              )}
             </div>
 
-            <ProductCategoryFields
-              categories={categories}
-              categoryId={formData.categoryId}
-              onChange={(value) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  categoryId: value,
-                }))
-              }
-              errors={errors}
-            />
-          </div>
+            {/* ============================ */}
+            {/* ROW 2 - RIGHT */}
+            {/* PRODUCT NAME */}
+            {/* ============================ */}
 
-          {/* Description */}
-          <div>
-            <label
-              htmlFor="description"
-              className="block text-xs font-semibold uppercase tracking-wider text-[#29251F] mb-1"
-            >
-              Description <span className="text-rose-600">*</span>
-            </label>
+            <div>
+              <label
+                htmlFor="name"
+                className={labelClass}
+              >
+                Product Name{" "}
+                <span className="text-rose-600">*</span>
+              </label>
 
-            <textarea
-              id="description"
-              rows={3}
-              value={formData.description}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  description: e.target.value,
-                }))
-              }
-              placeholder="Describe the craftsmanship, tactile character, and story of this creation..."
-              className={`w-full px-3.5 py-2.5 bg-[#F7F5F0] border rounded-sm text-sm text-[#29251F] focus:outline-none transition-colors ${
-                errors.description
-                  ? "border-rose-500 bg-rose-50/30"
-                  : "border-[#E8E3D9] focus:border-[#76501F]"
-              }`}
-            />
+              <input
+                type="text"
+                id="name"
+                value={formData.name}
+                onChange={handleNameChange}
+                placeholder="e.g. Scalloped Teak Platter"
+                disabled={saving}
+                className={getInputClass(errors.name)}
+              />
 
-            {errors.description && (
-              <p className="text-xs text-rose-600 mt-1">
-                {errors.description}
-              </p>
-            )}
+              {errors.name ? (
+                <p className={errorClass}>
+                  {errors.name}
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#777166] mt-1">
+                  Enter the name of the handcrafted piece.
+                </p>
+              )}
+            </div>
+
+            {/* ============================ */}
+            {/* ROW 3 - FULL WIDTH */}
+            {/* DESCRIPTION */}
+            {/* ============================ */}
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="description"
+                className={labelClass}
+              >
+                Description{" "}
+                <span className="text-rose-600">*</span>
+              </label>
+
+              <textarea
+                id="description"
+                rows={4}
+                value={formData.description}
+                onChange={handleDescriptionChange}
+                placeholder="Describe the craftsmanship, tactile character, and story of this creation..."
+                disabled={saving}
+                className={getInputClass(
+                  errors.description
+                )}
+              />
+
+              {errors.description && (
+                <p className={errorClass}>
+                  {errors.description}
+                </p>
+              )}
+            </div>
+
           </div>
         </div>
 
-        {/* Multiple Product Images */}
+        {/* ================================ */}
+        {/* PRODUCT IMAGERY */}
+        {/* ================================ */}
+
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-5">
 
           <div className="border-b border-[#E8E3D9] pb-3">
+
             <h2 className="font-serif text-lg text-[#281A10]">
               Product Imagery
             </h2>
 
             <p className="text-xs text-[#777166] mt-1">
-              Add multiple product photos from different angles.
+              Add multiple product photos from
+              different angles.
             </p>
+
           </div>
 
           {/* Image Previews */}
+
           {selectedImages.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
 
@@ -478,25 +812,37 @@ export default function AdminProductNew() {
                   </button>
 
                   <span className="absolute bottom-2 left-2 text-[10px] font-semibold bg-white/90 text-[#281A10] px-2 py-1 rounded">
-                    Image {index + 1}
+                    {index === 0
+                      ? "Cover Image"
+                      : `Image ${index + 1}`}
                   </span>
+
                 </div>
               ))}
+
             </div>
           )}
 
           {/* Upload Input */}
+
           <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-[#D8CEBB] rounded-xl bg-[#F7F5F0]/60">
 
             <div className="w-12 h-12 rounded-full bg-[#76501F]/10 flex items-center justify-center mb-3">
+
               <ImagePlus className="w-6 h-6 text-[#76501F]" />
+
             </div>
 
             <label
               htmlFor="imageInput"
-              className="cursor-pointer inline-flex items-center gap-2 px-5 py-3 bg-[#281A10] hover:bg-[#76501F] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-colors"
+              className={`inline-flex items-center gap-2 px-5 py-3 bg-[#281A10] hover:bg-[#76501F] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-colors ${
+                saving
+                  ? "opacity-50 cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
             >
               <Upload className="w-4 h-4" />
+
               Select Multiple Images
             </label>
 
@@ -511,20 +857,37 @@ export default function AdminProductNew() {
             />
 
             <p className="text-xs text-[#777166] mt-3">
-              Select multiple photos at once or add more later.
+              Select multiple photos at once or add
+              more later.
             </p>
 
             <p className="text-[11px] text-[#777166] mt-1">
-              JPEG, PNG, WebP, AVIF · Maximum 5 MB per image
+              JPEG, PNG, WebP, AVIF · Maximum 5 MB
+              per image
             </p>
+
           </div>
 
-          <p className="text-xs text-[#76501F]">
-            {selectedImages.length} image(s) selected
-          </p>
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+
+            <p className="text-xs text-[#76501F]">
+              {selectedImages.length} image(s) selected
+            </p>
+
+            {selectedImages.length > 0 && (
+              <p className="text-[11px] text-[#777166]">
+                First image will be used as the cover.
+              </p>
+            )}
+
+          </div>
+
         </div>
 
-        {/* Visibility & Badges */}
+        {/* ================================ */}
+        {/* VISIBILITY & BADGES */}
+        {/* ================================ */}
+
         <div className="bg-white p-6 rounded-xl border border-[#E8E3D9] shadow-xs space-y-4">
 
           <h2 className="font-serif text-lg text-[#281A10] border-b border-[#E8E3D9] pb-3">
@@ -534,17 +897,20 @@ export default function AdminProductNew() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
             {/* Available */}
+
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
+
               <input
                 type="checkbox"
                 checked={formData.available}
+                disabled={saving}
                 onChange={(e) =>
                   setFormData((prev) => ({
                     ...prev,
                     available: e.target.checked,
                   }))
                 }
-                className="w-4 h-4 text-[#76501F] rounded-xs"
+                className="w-4 h-4 accent-[#76501F] rounded-xs"
               />
 
               <div>
@@ -556,20 +922,24 @@ export default function AdminProductNew() {
                   Visible in active studio catalogue
                 </span>
               </div>
+
             </label>
 
             {/* Featured */}
+
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
+
               <input
                 type="checkbox"
                 checked={formData.featured}
+                disabled={saving}
                 onChange={(e) =>
                   setFormData((prev) => ({
                     ...prev,
                     featured: e.target.checked,
                   }))
                 }
-                className="w-4 h-4 text-[#76501F] rounded-xs"
+                className="w-4 h-4 accent-[#76501F] rounded-xs"
               />
 
               <div>
@@ -581,20 +951,24 @@ export default function AdminProductNew() {
                   Display in featured sections
                 </span>
               </div>
+
             </label>
 
             {/* New Arrival */}
+
             <label className="flex items-center gap-3 p-3 bg-[#F7F5F0] rounded-lg border border-[#E8E3D9] cursor-pointer">
+
               <input
                 type="checkbox"
                 checked={formData.isNewArrival}
+                disabled={saving}
                 onChange={(e) =>
                   setFormData((prev) => ({
                     ...prev,
                     isNewArrival: e.target.checked,
                   }))
                 }
-                className="w-4 h-4 text-[#76501F] rounded-xs"
+                className="w-4 h-4 accent-[#76501F] rounded-xs"
               />
 
               <div>
@@ -606,12 +980,16 @@ export default function AdminProductNew() {
                   Display with 'New' banner
                 </span>
               </div>
+
             </label>
 
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* ================================ */}
+        {/* ACTION BUTTONS */}
+        {/* ================================ */}
+
         <div className="flex items-center justify-end gap-3 pt-2">
 
           <Button
@@ -626,19 +1004,25 @@ export default function AdminProductNew() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#281A10] text-[#F7F5F0] hover:bg-[#76501F] text-xs font-semibold uppercase tracking-wider rounded-sm shadow-xs transition-colors disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#281A10] text-[#F7F5F0] hover:bg-[#76501F] text-xs font-semibold uppercase tracking-wider rounded-sm shadow-xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {saving ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Uploading Images & Saving...</span>
+
+                <span>
+                  Uploading Images & Saving...
+                </span>
               </>
             ) : (
-              <span>Save Product to Portfolio</span>
+              <span>
+                Save Product to Portfolio
+              </span>
             )}
           </button>
 
         </div>
+
       </form>
     </div>
   );

@@ -432,7 +432,7 @@ export default function AdminProductEdit() {
           </div>
 
           {/* Collection + Product Category */}
-          <ProductCategoryField
+          <ProductCategoryFields
             categories={categories}
             categoryId={formData.categoryId}
             onChange={(categoryId) => {
