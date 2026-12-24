@@ -701,20 +701,20 @@ const COLLECTIONS = [
 ];
 const SIGNATURES = [
   {
-    title: "Strawberry Gingham",
-    file: "Strawberry Gingham Kitchen Collection.png",
-  },
-  {
     title: "Blueberry Stripe",
     file: "Blueberry Stripe Wooden Serveware Set.png",
   },
   {
     title: "Everyday Kitchen Stories",
-    file: "Strawberry Gingham Kitchenware Collection.png",
+    file: "Handcrafted Floral Wooden Tableware Set.png",
   },
   {
     title: "Playful Wooden Creations",
     file: "Whimsical Wooden Animal Board Collection.png",
+  },
+  {
+    title: "Strawberry Gingham",
+    file: "Strawberry Gingham Kitchen Collection.png",
   },
 ];
 function SectionHeading({ eyebrow, title }) {
