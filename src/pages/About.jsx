@@ -1,4 +1,3 @@
-
 import React from "react";
 import { motion } from "framer-motion";
 import { Trees, Hammer, Sparkles, ArrowRight } from "lucide-react";
@@ -49,7 +48,6 @@ const pillars = [
 export default function About() {
   return (
     <div className="space-y-16 sm:space-y-24 pb-20">
-
       {/* HERO HEADER */}
       <section className="relative bg-[#EFEAD8] py-16 sm:py-24 border-b border-[#E8E3D9] overflow-hidden">
         <Container>
@@ -89,21 +87,23 @@ export default function About() {
       <section>
         <Container>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-
+            {/* IMAGE */}
             {/* IMAGE */}
             <motion.div
-              className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-[#E8E3D9] shadow-xl"
+              className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-[#E8E3D9] bg-[#F7F5F0] shadow-lg"
               initial={{ opacity: 0, x: -45, scale: 0.97 }}
               whileInView={{ opacity: 1, x: 0, scale: 1 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 1.1, ease }}
             >
               <motion.img
-                src="/images/buddhahome/walnut-scalloped-serving-collection.png"
-                alt="BuddhaHome artisanal workshop and handcrafted tableware"
+                src={`${import.meta.env.BASE_URL}images/${encodeURIComponent(
+                  "Warm Walnut Tableware Still Life.png",
+                )}`}
+                alt="BuddhaHome handcrafted wooden tableware collection"
                 loading="lazy"
-                className="w-full aspect-4/3 sm:aspect-16/10 lg:aspect-4/3 object-cover"
-                whileHover={{ scale: 1.04 }}
+                className="block w-full h-auto object-contain"
+                whileHover={{ scale: 1.015 }}
                 transition={{ duration: 0.8, ease }}
               />
             </motion.div>
@@ -161,7 +161,6 @@ export default function About() {
                 </Button>
               </motion.div>
             </motion.div>
-
           </div>
         </Container>
       </section>
@@ -169,7 +168,6 @@ export default function About() {
       {/* CRAFTSMANSHIP PILLARS */}
       <section className="bg-white py-16 sm:py-24 border-y border-[#E8E3D9]">
         <Container>
-
           {/* SECTION HEADING */}
           <motion.div
             className="text-center max-w-2xl mx-auto mb-14"
@@ -192,10 +190,7 @@ export default function About() {
               What Shapes Every BuddhaHome Piece
             </motion.h2>
 
-            <motion.p
-              variants={fadeUp}
-              className="text-sm text-[#777166]"
-            >
+            <motion.p variants={fadeUp} className="text-sm text-[#777166]">
               Our guidelines for creating enduring pieces that bring peace and
               natural character to your home.
             </motion.p>
@@ -254,7 +249,6 @@ export default function About() {
               );
             })}
           </motion.div>
-
         </Container>
       </section>
 
@@ -318,7 +312,6 @@ export default function About() {
           </motion.div>
         </Container>
       </section>
-
     </div>
   );
 }

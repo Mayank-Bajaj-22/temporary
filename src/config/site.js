@@ -10,10 +10,10 @@ export const siteConfig = {
   currencySymbol: "₹",
   
   // Contact details
-  contactPhone: "+91 98765 43210",
-  whatsappNumber: "+919876543210", // WhatsApp enquiry destination
-  contactEmail: "hello@buddhahome.in",
-  workshopAddress: "BuddhaHome Woodcraft Studio & Design Workshop, Bengaluru, India",
+  contactPhone: "+91 90574 75757",
+  contactEmail: "info@buddhahome.in",
+  workshopAddress: "Plot No. 72, Jankivihar, Chirota Road, Bagru, Jaipur, Rajasthan - 303007, India",
+  businessHours: "10:00 AM – 6:30 PM IST",
   
   // Social links (placeholders)
   social: {
