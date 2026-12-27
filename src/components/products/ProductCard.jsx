@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   TreePine,
 } from "lucide-react";
+
 import { getWhatsAppEnquiryUrl } from "../../config/site";
 
 export default function ProductCard({ product, className = "" }) {
@@ -16,20 +17,19 @@ export default function ProductCard({ product, className = "" }) {
   const primaryImage = product?.images?.[0];
   const secondaryImage = product?.images?.[1];
 
+  // Reset image error whenever the product image changes
+  useEffect(() => {
+    setImageError(false);
+  }, [primaryImage]);
+
   const whatsAppUrl = getWhatsAppEnquiryUrl(product.name);
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{
-        once: true,
-        amount: 0.15,
-        margin: "0px 0px -50px 0px",
-      }}
+      initial={false}
+      animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 1.5,
-        delay: (product.animationIndex ?? 0) * 0.25,
+        duration: 0.4,
         ease: [0.22, 1, 0.36, 1],
       }}
       className={`group flex flex-col h-full bg-white rounded-xl overflow-hidden border border-[#E8E3D9] hover:border-[#B69A63]/60 transition-all duration-500 hover:shadow-xl ${className}`}
@@ -47,6 +47,7 @@ export default function ProductCard({ product, className = "" }) {
               src={primaryImage}
               alt={product.name}
               loading="lazy"
+              decoding="async"
               onError={() => setImageError(true)}
               className="absolute inset-0 w-full h-full object-contain object-center p-2 transition-transform duration-700 ease-[0.22,1,0.36,1] group-hover:scale-[1.03]"
             />
@@ -57,6 +58,7 @@ export default function ProductCard({ product, className = "" }) {
                 src={secondaryImage}
                 alt={`${product.name} alternate view`}
                 loading="lazy"
+                decoding="async"
                 className="absolute inset-0 w-full h-full object-contain object-center p-2 opacity-0 transition-opacity duration-700 ease-in-out group-hover:opacity-100"
               />
             )}
@@ -72,11 +74,14 @@ export default function ProductCard({ product, className = "" }) {
             </div>
           </>
         ) : (
+          /* Image Fallback */
           <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#E8E3D9]/50 text-[#777166]">
             <TreePine className="w-10 h-10 mb-2 text-[#76501F]/60" />
+
             <span className="text-xs font-serif italic text-[#76501F]">
               BuddhaHome Artistry
             </span>
+
             <span className="text-[11px] text-[#777166] mt-1">
               {product.name}
             </span>
@@ -112,14 +117,17 @@ export default function ProductCard({ product, className = "" }) {
       {/* Product Details */}
       <div className="px-4 sm:px-5 pb-4 sm:pb-5 flex flex-col flex-1 justify-between bg-white">
         <div className="mt-4 pt-3 border-t border-[#E8E3D9]/60 flex items-center justify-between">
+          {/* View Details */}
           <Link
             to={`/products/${product.slug}`}
             className="group/details text-xs font-semibold tracking-wider uppercase text-[#76501F] hover:text-[#281A10] transition-colors inline-flex items-center gap-1"
           >
             <span>View Details</span>
+
             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover/details:translate-x-1" />
           </Link>
 
+          {/* WhatsApp Enquiry */}
           <a
             href={whatsAppUrl}
             target="_blank"
@@ -128,7 +136,10 @@ export default function ProductCard({ product, className = "" }) {
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-[#F7F5F0] hover:bg-[#76501F] text-[#76501F] hover:text-white rounded-sm border border-[#E8E3D9] transition-colors duration-300"
           >
             <MessageCircle className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Enquire</span>
+
+            <span className="hidden sm:inline">
+              Enquire
+            </span>
           </a>
         </div>
       </div>

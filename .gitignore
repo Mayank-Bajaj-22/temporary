@@ -28,3 +28,8 @@ dist-ssr
 .env.local
 .env.production
 .env.development
+
+# Bulk product upload
+.env.bulk.local
+bulk-products/
+scripts/
