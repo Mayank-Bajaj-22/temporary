@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+
 import {
   Link,
   NavLink,
@@ -6,6 +7,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+
 import {
   LayoutDashboard,
   Package,
@@ -15,67 +17,119 @@ import {
   X,
   ShieldCheck,
   LogOut,
-  Database,
-  UserCheck,
   Tags,
+  Loader2,
 } from "lucide-react";
+
 import ScrollToTop from "../components/common/ScrollToTop";
 import { useAuth } from "../context/AuthContext";
 
+const NAV_ITEMS = [
+  {
+    name: "Dashboard",
+    to: "/admin",
+    icon: LayoutDashboard,
+    end: true,
+  },
+  {
+    name: "Products Portfolio",
+    to: "/admin/products",
+    icon: Package,
+    end: true,
+  },
+  {
+    name: "Add Product",
+    to: "/admin/products/new",
+    icon: PlusCircle,
+    end: true,
+  },
+  {
+    name: "Categories",
+    to: "/admin/categories",
+    icon: Tags,
+    end: true,
+  },
+];
+
 export default function AdminLayout() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout, isConfigured } = useAuth();
 
-  const navItems = [
-    {
-      name: "Dashboard",
-      to: "/admin",
-      icon: LayoutDashboard,
-      end: true,
-    },
-    {
-      name: "Products Portfolio",
-      to: "/admin/products",
-      icon: Package,
-      end: true,
-    },
-    {
-      name: "Add Product",
-      to: "/admin/products/new",
-      icon: PlusCircle,
-      end: true,
-    },
-    {
-      name: "Categories",
-      to: "/admin/categories",
-      icon: Tags,
-      end: true,
-    },
-  ];
+  const { user, logout } = useAuth();
 
+  // Handle administrator logout
   const handleLogout = async () => {
+    if (loggingOut) return;
+
+    setLogoutError("");
+    setLoggingOut(true);
+
     try {
       await logout();
-      navigate("/admin/login");
+
+      setIsMobileOpen(false);
+
+      navigate("/admin/login", {
+        replace: true,
+      });
     } catch (err) {
       console.error("Logout error:", err);
+
+      setLogoutError("Unable to sign out. Please try again.");
+    } finally {
+      setLoggingOut(false);
     }
+  };
+
+  // Generate readable page title
+  const getPageTitle = () => {
+    const pathname = location.pathname;
+
+    if (pathname === "/admin" || pathname === "/admin/") {
+      return "Dashboard";
+    }
+
+    if (pathname === "/admin/products") {
+      return "Products Portfolio";
+    }
+
+    if (pathname === "/admin/products/new") {
+      return "Add Product";
+    }
+
+    if (pathname.startsWith("/admin/products/") && pathname.endsWith("/edit")) {
+      return "Edit Product";
+    }
+
+    if (pathname === "/admin/categories") {
+      return "Categories";
+    }
+
+    return "Admin Panel";
   };
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-[#29251F] flex flex-col md:flex-row font-sans">
       <ScrollToTop />
 
-      {/* Mobile Top Header */}
+      {/* ========================================
+          MOBILE TOP HEADER
+      ======================================== */}
+
       <div className="md:hidden bg-[#281A10] text-[#F7F5F0] px-4 py-3 flex items-center justify-between sticky top-0 z-40 border-b border-[#3B281B]">
         <div className="flex items-center gap-2">
+          {/* Mobile Menu Toggle */}
           <button
             type="button"
-            onClick={() => setIsMobileOpen(!isMobileOpen)}
+            onClick={() => setIsMobileOpen((previous) => !previous)}
             className="p-1.5 -ml-1 text-[#E8E3D9] hover:text-white"
             aria-label="Toggle admin sidebar"
+            aria-expanded={isMobileOpen}
+            aria-controls="admin-sidebar"
           >
             {isMobileOpen ? (
               <X className="w-5 h-5" />
@@ -83,6 +137,8 @@ export default function AdminLayout() {
               <Menu className="w-5 h-5" />
             )}
           </button>
+
+          {/* Mobile Brand */}
           <span className="font-serif text-lg tracking-tight font-semibold text-white">
             Buddha
             <span className="text-[#B69A63] italic font-normal">Home</span>
@@ -92,37 +148,49 @@ export default function AdminLayout() {
           </span>
         </div>
 
+        {/* Public Store Link */}
         <Link
           to="/"
           className="inline-flex items-center gap-1 text-xs text-[#E8E3D9]/80 hover:text-white"
           title="Back to Public Store"
         >
           <span>Store</span>
+
           <ExternalLink className="w-3.5 h-3.5" />
         </Link>
       </div>
 
-      {/* Sidebar (Desktop + Mobile Slide-over) */}
+      {/* ========================================
+          ADMIN SIDEBAR
+      ======================================== */}
+
       <aside
-        className={`fixed md:sticky top-0 h-screen z-50 md:z-30 w-64 bg-[#281A10] text-[#E8E3D9] flex flex-col border-r border-[#3B281B] transition-transform duration-200 ease-in-out ${
+        id="admin-sidebar"
+        className={`fixed md:sticky top-0 h-dvh z-50 md:z-30 w-64 shrink-0 bg-[#281A10] text-[#E8E3D9] flex flex-col border-r border-[#3B281B] transition-transform duration-200 ease-in-out ${
           isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
-        {/* Brand Area */}
-        <div className="p-6 border-b border-[#3B281B] flex items-center justify-between">
+        {/* Sidebar Brand Area */}
+        <div className="p-6 border-b border-[#3B281B] flex items-center justify-between shrink-0">
           <div>
-            <Link to="/admin" className="block">
+            <Link
+              to="/admin"
+              onClick={() => setIsMobileOpen(false)}
+              className="block"
+            >
               <span className="font-serif text-2xl tracking-tight font-semibold text-white">
                 Buddha
                 <span className="text-[#B69A63] italic font-normal">Home</span>
               </span>
             </Link>
+
             <span className="inline-flex items-center gap-1 mt-1 text-[10px] uppercase tracking-wider text-[#B69A63] font-semibold bg-[#76501F]/30 px-2 py-0.5 rounded-xs">
               <ShieldCheck className="w-3 h-3" />
               Studio Admin
             </span>
           </div>
 
+          {/* Close Mobile Sidebar */}
           <button
             type="button"
             onClick={() => setIsMobileOpen(false)}
@@ -133,14 +201,21 @@ export default function AdminLayout() {
           </button>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+        {/* ========================================
+            NAVIGATION LINKS
+        ======================================== */}
+
+        <nav
+          className="flex-1 min-h-0 p-4 space-y-1.5 overflow-y-auto overscroll-contain"
+          aria-label="Administrator navigation"
+        >
           <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#B69A63]/80 mb-2">
             Management
           </p>
 
-          {navItems.map((item) => {
+          {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
+
             return (
               <NavLink
                 key={item.to}
@@ -156,23 +231,29 @@ export default function AdminLayout() {
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
+
                 <span>{item.name}</span>
               </NavLink>
             );
           })}
 
+          {/* Shortcuts */}
           <div className="pt-6">
             <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#B69A63]/80 mb-2">
               Shortcuts
             </p>
+
             <Link
               to="/"
+              onClick={() => setIsMobileOpen(false)}
               className="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-[#E8E3D9]/80 hover:bg-[#3B281B] hover:text-white transition-colors group"
             >
               <span className="flex items-center gap-2">
                 <ExternalLink className="w-4 h-4 text-[#B69A63]" />
+
                 <span>View Public Store</span>
               </span>
+
               <span className="text-xs text-[#B69A63] opacity-0 group-hover:opacity-100 transition-opacity">
                 ↗
               </span>
@@ -180,34 +261,72 @@ export default function AdminLayout() {
           </div>
         </nav>
 
-        {/* Authenticated User & Sign Out Footer */}
-        <div className="p-4 border-t border-[#3B281B] bg-[#21150C]/80 text-xs text-[#E8E3D9]/80 space-y-2.5">
+        {/* ========================================
+            AUTHENTICATED ADMIN & LOGOUT
+        ======================================== */}
+
+        <div className="p-4 border-t border-[#3B281B] bg-[#21150C]/80 text-xs text-[#E8E3D9]/80 space-y-3 shrink-0">
+          {/* Admin Profile */}
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#76501F]/40 border border-[#76501F] flex items-center justify-center text-[#B69A63] shrink-0 font-bold text-xs">
+            {/* User Avatar */}
+            <div className="w-8 h-8 rounded-full bg-[#76501F]/40 border border-[#76501F] flex items-center justify-center text-[#B69A63] shrink-0 font-bold text-xs">
               {user?.email ? user.email.charAt(0).toUpperCase() : "A"}
             </div>
+
+            {/* User Details */}
             <div className="truncate flex-1">
-              <span className="block font-medium text-white truncate text-[11px]">
+              <span
+                className="block font-medium text-white truncate text-[11px]"
+                title={user?.email || "Administrator"}
+              >
                 {user?.email || "Administrator"}
               </span>
+
               <span className="text-[10px] text-[#B69A63] block">
-                {isConfigured ? "Supabase Auth" : "Demo Mode"}
+                Authorized Administrator
               </span>
             </div>
           </div>
 
+          {/* Logout Error Notification */}
+          {logoutError && (
+            <div
+              role="alert"
+              className="p-2 bg-rose-900/30 border border-rose-800/50 rounded-sm text-[11px] text-rose-200 leading-relaxed"
+            >
+              {logoutError}
+            </div>
+          )}
+
+          {/* Sign Out Button */}
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 bg-[#3B281B] hover:bg-rose-900/60 text-[#E8E3D9] hover:text-white rounded-sm text-[11px] font-semibold tracking-wider uppercase transition-colors"
+            disabled={loggingOut}
+            aria-busy={loggingOut}
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-[#3B281B] hover:bg-rose-900/60 text-[#E8E3D9] hover:text-white rounded-sm text-[11px] font-semibold tracking-wider uppercase transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
+            {loggingOut ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+
+                <span>Signing Out...</span>
+              </>
+            ) : (
+              <>
+                <LogOut className="w-3.5 h-3.5" />
+
+                <span>Sign Out</span>
+              </>
+            )}
           </button>
         </div>
       </aside>
 
-      {/* Mobile Backdrop */}
+      {/* ========================================
+          MOBILE SIDEBAR BACKDROP
+      ======================================== */}
+
       {isMobileOpen && (
         <div
           className="fixed inset-0 bg-[#281A10]/70 z-40 md:hidden backdrop-blur-xs"
@@ -216,43 +335,54 @@ export default function AdminLayout() {
         />
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto">
-        {/* Top Header Bar for Desktop */}
+      {/* ========================================
+          MAIN CONTENT AREA
+      ======================================== */}
+
+      <main className="flex-1 min-w-0">
+        {/* Desktop Header */}
         <header className="hidden md:flex items-center justify-between px-8 py-4 bg-white border-b border-[#E8E3D9]">
+          {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-xs text-[#777166]">
-            <span>BuddhaHome Admin</span>
+            <Link
+              to="/admin"
+              className="hover:text-[#76501F] transition-colors"
+            >
+              BuddhaHome Admin
+            </Link>
+
             <span>/</span>
-            <span className="text-[#281A10] font-semibold capitalize">
-              {location.pathname.replace("/admin", "").replace("/", "") ||
-                "Dashboard"}
+
+            <span className="text-[#281A10] font-semibold">
+              {getPageTitle()}
             </span>
           </div>
 
+          {/* Header Actions */}
           <div className="flex items-center gap-4">
-            {isConfigured ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-full text-[11px] font-medium text-emerald-800">
-                <Database className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Supabase PostgreSQL Live</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#F2EDE2] border border-[#B69A63]/30 rounded-full text-[11px] font-medium text-[#76501F]">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-                <span>Demo Fallback Mode</span>
-              </span>
-            )}
+            {/* Authenticated Session Badge */}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-full text-[11px] font-medium text-emerald-800">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
 
+              <span>Admin Session</span>
+            </span>
+
+            {/* Public Store */}
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#76501F] hover:text-[#281A10] transition-colors"
             >
               <span>Public Store</span>
+
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>
         </header>
 
-        {/* Content Outlet */}
+        {/* ========================================
+            NESTED ADMIN PAGE CONTENT
+        ======================================== */}
+
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           <Outlet />
         </div>

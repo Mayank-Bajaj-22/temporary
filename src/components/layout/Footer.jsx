@@ -136,20 +136,6 @@ export default function Footer() {
                   Studio Contact & Orders
                 </Link>
               </li>
-
-              <li className="pt-2">
-
-                <Link
-                  to="/admin"
-                  className="inline-flex items-center gap-1.5 text-xs text-[#B69A63] hover:text-white transition-colors"
-                >
-                  <Lock className="w-3 h-3" />
-
-                  <span>Studio Admin Panel</span>
-                </Link>
-
-              </li>
-
             </ul>
           </div>
 

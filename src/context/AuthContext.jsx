@@ -1,7 +1,64 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
+
+import {
+  supabase,
+  isSupabaseConfigured,
+} from '../lib/supabase';
 
 const AuthContext = createContext(null);
+
+/**
+ * Verify administrator privileges.
+ * Returns a boolean without modifying React state.
+ */
+async function checkAdminStatus(currentUser) {
+  if (
+    !currentUser ||
+    !supabase ||
+    !isSupabaseConfigured()
+  ) {
+    return false;
+  }
+
+  // 1. Verify secure app_metadata
+  if (currentUser.app_metadata?.role === 'admin') {
+    return true;
+  }
+
+  // 2. Verify admin_users membership
+  try {
+    const { data, error } = await supabase
+      .from('admin_users')
+      .select('id')
+      .eq('id', currentUser.id)
+      .maybeSingle();
+
+    if (error) {
+      console.error(
+        'Administrator verification failed:',
+        error.message
+      );
+
+      return false;
+    }
+
+    return Boolean(data);
+  } catch (error) {
+    console.error(
+      'Unexpected administrator verification error:',
+      error
+    );
+
+    return false;
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -10,159 +67,254 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
-  // Check if a user is an authorized admin
-  const checkAdminStatus = async (currentUser) => {
-    if (!currentUser) {
-      setIsAdmin(false);
-      return false;
-    }
+  const mountedRef = useRef(false);
+  const authVersionRef = useRef(0);
 
-    // 1. Check secure app_metadata (cannot be edited by client)
-    if (currentUser.app_metadata?.role === 'admin') {
-      setIsAdmin(true);
-      return true;
-    }
+  const isConfigured = Boolean(
+    supabase && isSupabaseConfigured()
+  );
 
-    // 2. Check admin_users table in Supabase
-    try {
-      const { data, error } = await supabase
-        .from('admin_users')
-        .select('id')
-        .eq('id', currentUser.id)
-        .maybeSingle();
+  /**
+   * Clear authentication state.
+   */
+  const clearAuthState = useCallback(() => {
+    authVersionRef.current += 1;
 
-      if (!error && data) {
-        setIsAdmin(true);
-        return true;
-      }
-    } catch (err) {
-      console.warn('Error checking admin_users table:', err);
-    }
-
-    // In local demo mode (when Supabase is unconfigured), grant access for development testing
-    if (!isSupabaseConfigured()) {
-      setIsAdmin(true);
-      return true;
-    }
-
-    setIsAdmin(false);
-    return false;
-  };
-
-  useEffect(() => {
-    let mounted = true;
-
-    if (!isSupabaseConfigured()) {
-      // Unconfigured / Demo fallback mode
-      // Check localStorage for demo session
-      const demoUser = localStorage.getItem('buddhahome_demo_admin');
-      if (demoUser) {
-        setUser(JSON.parse(demoUser));
-        setIsAdmin(true);
-      }
-      setLoading(false);
-      return;
-    }
-
-    // Initialize Supabase Auth Session
-    const initializeAuth = async () => {
-      try {
-        setLoading(true);
-        const { data: { session: currentSession }, error } = await supabase.auth.getSession();
-        
-        if (error) {
-          console.error('Failed to get Supabase session:', error);
-          setAuthError(error.message);
-        } else if (currentSession && mounted) {
-          setSession(currentSession);
-          setUser(currentSession.user);
-          await checkAdminStatus(currentSession.user);
-        }
-      } catch (err) {
-        console.error('Unexpected auth initialization error:', err);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-
-    initializeAuth();
-
-    // Listen for Auth State Changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
-      if (!mounted) return;
-
-      setSession(newSession);
-      const currentUser = newSession?.user || null;
-      setUser(currentUser);
-
-      if (currentUser) {
-        await checkAdminStatus(currentUser);
-      } else {
-        setIsAdmin(false);
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      mounted = false;
-      subscription?.unsubscribe();
-    };
-  }, []);
-
-  // Real Supabase Login Function
-  const login = async (email, password) => {
-    setAuthError(null);
-
-    // Fallback if Supabase is unconfigured
-    if (!isSupabaseConfigured()) {
-      if (!email.trim() || !password.trim()) {
-        throw new Error('Please provide an email and password.');
-      }
-      const demoUser = {
-        id: 'demo-admin-id',
-        email: email.trim(),
-        app_metadata: { role: 'admin' },
-      };
-      setUser(demoUser);
-      setIsAdmin(true);
-      localStorage.setItem('buddhahome_demo_admin', JSON.stringify(demoUser));
-      return { user: demoUser };
-    }
-
-    // Authenticate with Supabase Auth
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password: password,
-    });
-
-    if (error) {
-      setAuthError(error.message);
-      throw error;
-    }
-
-    const authorized = await checkAdminStatus(data.user);
-    if (!authorized) {
-      // User is authenticated but not authorized as an administrator
-      await supabase.auth.signOut();
-      const notAdminError = new Error('Access denied: Your account does not have administrator privileges in BuddhaHome.');
-      setAuthError(notAdminError.message);
-      throw notAdminError;
-    }
-
-    return data;
-  };
-
-  // Real Supabase Logout Function
-  const logout = async () => {
-    setAuthError(null);
-    if (isSupabaseConfigured()) {
-      await supabase.auth.signOut();
-    } else {
-      localStorage.removeItem('buddhahome_demo_admin');
-    }
     setUser(null);
     setSession(null);
     setIsAdmin(false);
+    setLoading(false);
+  }, []);
+
+  /**
+   * Verify and synchronize authentication state.
+   */
+  const syncSession = useCallback(
+    async (currentSession) => {
+      const version = ++authVersionRef.current;
+
+      if (!mountedRef.current) {
+        return false;
+      }
+
+      setLoading(true);
+      setIsAdmin(false);
+
+      const currentUser = currentSession?.user ?? null;
+
+      if (!currentUser) {
+        setUser(null);
+        setSession(null);
+        setLoading(false);
+
+        return false;
+      }
+
+      try {
+        const authorized = await checkAdminStatus(
+          currentUser
+        );
+
+        // Ignore outdated authentication requests
+        if (
+          !mountedRef.current ||
+          version !== authVersionRef.current
+        ) {
+          return false;
+        }
+
+        setSession(currentSession);
+        setUser(currentUser);
+        setIsAdmin(authorized);
+
+        return authorized;
+      } catch (error) {
+        if (
+          mountedRef.current &&
+          version === authVersionRef.current
+        ) {
+          setUser(null);
+          setSession(null);
+          setIsAdmin(false);
+
+          setAuthError(
+            'Unable to verify administrator session.'
+          );
+        }
+
+        return false;
+      } finally {
+        if (
+          mountedRef.current &&
+          version === authVersionRef.current
+        ) {
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  /**
+   * Initialize authentication and subscribe
+   * to Supabase authentication events.
+   */
+  useEffect(() => {
+    mountedRef.current = true;
+
+    // Remove old demo authentication data
+    localStorage.removeItem('buddhahome_demo_admin');
+
+    // Fail closed if Supabase is not configured
+    if (!isConfigured) {
+      clearAuthState();
+
+      setAuthError(
+        'Authentication service is not configured.'
+      );
+
+      return () => {
+        mountedRef.current = false;
+      };
+    }
+
+    let pendingTimeout;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (event, newSession) => {
+        if (!mountedRef.current) return;
+
+        clearTimeout(pendingTimeout);
+
+        if (event === 'SIGNED_OUT' || !newSession) {
+          clearAuthState();
+          return;
+        }
+
+        // Invalidate any previous verification
+        authVersionRef.current += 1;
+
+        setLoading(true);
+        setIsAdmin(false);
+
+        // Run database verification outside
+        // Supabase's authentication callback
+        pendingTimeout = setTimeout(() => {
+          if (mountedRef.current) {
+            void syncSession(newSession);
+          }
+        }, 0);
+      }
+    );
+
+    return () => {
+      mountedRef.current = false;
+
+      authVersionRef.current += 1;
+
+      clearTimeout(pendingTimeout);
+
+      subscription?.unsubscribe();
+    };
+  }, [isConfigured, clearAuthState, syncSession]);
+
+  /**
+   * Authenticate an administrator.
+   */
+  const login = async (email, password) => {
+    setAuthError(null);
+
+    if (!isConfigured) {
+      const error = new Error(
+        'Authentication service is unavailable.'
+      );
+
+      setAuthError(error.message);
+
+      throw error;
+    }
+
+    if (!email?.trim() || !password) {
+      const error = new Error(
+        'Please provide an email and password.'
+      );
+
+      setAuthError(error.message);
+
+      throw error;
+    }
+
+    try {
+      const { data, error } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+
+      if (error) {
+        throw error;
+      }
+
+      if (!data.user || !data.session) {
+        throw new Error(
+          'Unable to establish an authenticated session.'
+        );
+      }
+
+      const authorized = await checkAdminStatus(
+        data.user
+      );
+
+      if (!authorized) {
+        await supabase.auth.signOut();
+
+        clearAuthState();
+
+        throw new Error(
+          'Access denied: Your account does not have administrator privileges in BuddhaHome.'
+        );
+      }
+
+      return data;
+    } catch (error) {
+      setAuthError(
+        error.message || 'Authentication failed.'
+      );
+
+      throw error;
+    }
+  };
+
+  /**
+   * Terminate the administrator session.
+   */
+  const logout = async () => {
+    setAuthError(null);
+
+    if (!isConfigured) {
+      clearAuthState();
+      return;
+    }
+
+    try {
+      const { error } = await supabase.auth.signOut({
+        scope: 'local',
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      clearAuthState();
+    } catch (error) {
+      setAuthError(
+        error.message || 'Unable to sign out.'
+      );
+
+      throw error;
+    }
   };
 
   const value = {
@@ -173,7 +325,7 @@ export function AuthProvider({ children }) {
     authError,
     login,
     logout,
-    isConfigured: isSupabaseConfigured(),
+    isConfigured,
   };
 
   return (
@@ -185,8 +337,12 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
+
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error(
+      'useAuth must be used within an AuthProvider'
+    );
   }
+
   return context;
 }
